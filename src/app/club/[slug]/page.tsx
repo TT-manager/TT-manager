@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { CopyField } from "@/components/copy-field";
+import { ShareButton } from "@/components/share-button";
 import { getAccount } from "@/lib/account";
 import { canSeeChampionship, getChampionships } from "@/lib/data";
 import { MIN_FOUNDERS, PENDING_DAYS, clubBySlugFull, clubRole, memberCount } from "@/lib/club-membership";
@@ -100,7 +101,13 @@ async function Club({ params, searchParams }: { params: PageProps<"/club/[slug]"
           </ul>
         </ActionForm>
       ) : <p className="text-sm text-muted">{t.noFriendsToInvite}</p>}
-      <div><p className="mb-1 text-sm text-muted">{t.shareLink}</p><CopyField value={inviteUrl} label={t.shareLink} /></div>
+      <div>
+        <p className="mb-1 text-sm text-muted">{t.shareLink}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1"><CopyField value={inviteUrl} label={t.shareLink} /></div>
+          <ShareButton url={inviteUrl} text={t.shareText(club.name)} label={t.share} />
+        </div>
+      </div>
     </div>);
 
   return (
