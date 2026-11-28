@@ -1,11 +1,11 @@
 import {
-  Bell, CircleHelp, Megaphone, Pin, Settings, X, CirclePlus, DatabaseBackup, House, KeyRound, LogOut, MapPin, Radio, ShieldUser,
+  Bell, CircleHelp, Megaphone, Pin, Settings, X, CirclePlus, DatabaseBackup, House, KeyRound, LogOut, Flag, Radio, ShieldUser,
   Medal, Swords, Trash2, TrendingUp, Trophy, UserRound, UsersRound,
 } from "lucide-react";
 
 const ICONS = {
   home: House, profile: UserRound, friends: UsersRound, add: CirclePlus, admin: ShieldUser, help: CircleHelp,
-  logout: LogOut, trophy: Trophy, live: Radio, match: Swords, tournament: Medal, wins: TrendingUp, clubs: MapPin,
+  logout: LogOut, trophy: Trophy, live: Radio, match: Swords, tournament: Medal, wins: TrendingUp, clubs: Flag,
   backup: DatabaseBackup, password: KeyRound, bell: Bell, trash: Trash2, notice: Megaphone, pin: Pin, settings: Settings, close: X,
 } as const;
 

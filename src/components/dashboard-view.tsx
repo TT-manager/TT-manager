@@ -193,8 +193,6 @@ export async function DashboardView({ d, me, children, challengeLeagues = [], ne
               { href: "/club/nuovo", icon: "clubs" as IconName, title: t.createClub, sub: t.createClubSub },
               { href: "/amici", icon: "friends" as IconName, title: d.kpi.friendRequests ? t.friendRequests : t.findFriends,
                 sub: d.kpi.friendRequests ? t.requestsToAccept(d.kpi.friendRequests) : t.searchPlayers, alert: d.kpi.friendRequests },
-              { href: "/profilo", icon: "profile" as IconName, title: t.myProfile,
-                sub: d.kpi.openToJoin ? t.openRegistrations(d.kpi.openToJoin) : t.profileSub, alert: d.kpi.openToJoin },
             ].map((a) => a.href === "" ? (
               // Più circuiti con le sfide attive: la riga si apre e mostra i circuiti.
               <details key="sfida" className="group">
