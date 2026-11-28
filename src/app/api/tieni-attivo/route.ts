@@ -3,10 +3,12 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { hasEmail } from "@/lib/email";
 import { sendWeeklyDigest } from "@/lib/weekly-digest";
 import { pruneNotifications } from "@/lib/notifications";
+import { prunePendingClubs } from "@/lib/club-membership";
 
 /**
  * Chiamata una volta al giorno da Vercel (vedi vercel.json):
  * - fa una lettura minima al database, così il progetto Supabase gratuito non va in pausa per inattività;
+ * - cancella le notifiche vecchie e i club rimasti in attesa troppo a lungo;
  * - il lunedì manda al proprietario il riepilogo settimanale (che tiene anche attiva la chiave di Brevo).
  * Il riepilogo parte solo se la chiamata porta il segreto CRON_SECRET: senza, nessuno da fuori può farlo partire.
  */
@@ -19,6 +21,8 @@ export async function GET(request: Request) {
     .from("tournaments_public").select("id", { count: "exact", head: true });
   // Avvisi vecchi (oltre 90 giorni): via.
   if (authorized) await pruneNotifications().catch((e) => console.error("Pulizia notifiche:", (e as Error).message));
+  // Club rimasti in attesa di membri per più di 14 giorni: via.
+  if (authorized) await prunePendingClubs().catch((e) => console.error("Pulizia club in attesa:", (e as Error).message));
   const monday = new Date().toLocaleDateString("en-US", { timeZone: "Europe/Rome", weekday: "short" }) === "Mon";
   let digest: string = "non è lunedì";
   if (monday) {

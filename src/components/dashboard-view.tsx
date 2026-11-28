@@ -190,6 +190,7 @@ export async function DashboardView({ d, me, children, challengeLeagues = [], ne
                 href: challengeLeagues.length === 1 ? `/c/${challengeLeagues[0].slug}#sfide-circuito` : "", icon: "match" as IconName,
                 title: t.launchChallenge, sub: challengeLeagues.length === 1 ? t.challengeSub : t.challengeSubMany,
               }] : []),
+              { href: "/club/nuovo", icon: "clubs" as IconName, title: t.createClub, sub: t.createClubSub },
               { href: "/amici", icon: "friends" as IconName, title: d.kpi.friendRequests ? t.friendRequests : t.findFriends,
                 sub: d.kpi.friendRequests ? t.requestsToAccept(d.kpi.friendRequests) : t.searchPlayers, alert: d.kpi.friendRequests },
               { href: "/profilo", icon: "profile" as IconName, title: t.myProfile,

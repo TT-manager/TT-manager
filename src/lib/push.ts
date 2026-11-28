@@ -10,7 +10,7 @@ import { notificationsText } from "@/i18n/dict/notifications";
  * Sfida ricevuta, risultato da confermare, nuovo torneo aperto o iniziato, avviso dell'organizzazione.
  */
 export const PUSH_KINDS: ReadonlySet<NotificationKind> = new Set<NotificationKind>([
-  "challenge_received", "challenge_result", "tournament_open", "tournament_started", "announcement",
+  "challenge_received", "challenge_result", "tournament_open", "tournament_started", "announcement", "club_invite",
 ]);
 
 /** Contatto per i servizi di notifica (obbligatorio per le chiavi VAPID): l'indirizzo del sito. */

@@ -15,7 +15,8 @@ export async function generateMetadata() {
 }
 const input = "rounded border bg-transparent px-3 py-2";
 
-export default async function ChampionshipsPage() {
+export default async function ChampionshipsPage({ searchParams }: PageProps<"/admin/campionati">) {
+  const wantedClub = String((await searchParams).club ?? "");
   const [admin, list] = await Promise.all([getAdmin(), managedChampionships()]);
   const [t, tc] = [await tr(adminLeaguesText), await tr(clubsText)];
   const owner = admin?.role === "owner";
@@ -73,13 +74,13 @@ export default async function ChampionshipsPage() {
             </ul>}
       </div>
       {(owner || clubs.length > 0) && (
-        <section className="border-t-2 border-line pt-8">
+        <section id="nuovo" className="scroll-mt-24 border-t-2 border-line pt-8">
           <h2 className="text-lg font-semibold">＋ {t.newLeague}</h2>
           <div className="mt-3 rounded-lg border border-dashed p-4">
           <ActionForm action={createChampionship} submitLabel={t.createLeague}>
             {clubs.length > 0 && (
               <label className="mb-3 grid gap-1 sm:max-w-sm">{tc.clubField}
-                <select name="club_id" required={!owner} defaultValue={clubs.length === 1 ? clubs[0].id : ""} className={`select-arrow ${input}`}>
+                <select name="club_id" required={!owner} defaultValue={clubs.some((c) => c.id === wantedClub) ? wantedClub : clubs.length === 1 && !owner ? clubs[0].id : ""} className={`select-arrow ${input}`}>
                   {owner ? <option value="">{tc.noClub}</option> : clubs.length > 1 && <option value="" disabled>{tc.clubField}</option>}
                   {clubs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select></label>)}

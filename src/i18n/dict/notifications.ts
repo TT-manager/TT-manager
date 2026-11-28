@@ -42,6 +42,8 @@ export const notificationsText = dict({
     friend_accepted: `${p.who} ha accettato la tua richiesta d'amicizia`,
     join_approved: `Sei entrato nel circuito ${p.league}`,
     announcement: `${p.from}: ${p.text}`,
+    club_invite: `${p.from} ti invita nel club ${p.club}`,
+    club_active: `Il club ${p.club} è attivo: ora potete creare i vostri circuiti`,
   } as Record<string, string>)[kind] ?? "Nuova notifica",
   // email del nuovo torneo
   mailSubject: (tournament: string) => `Iscrizioni aperte: ${tournament}`,
@@ -89,6 +91,8 @@ export const notificationsText = dict({
     friend_accepted: `${p.who} accepted your friend request`,
     join_approved: `You've joined the ${p.league} league`,
     announcement: `${p.from}: ${p.text}`,
+    club_invite: `${p.from} invited you to the ${p.club} club`,
+    club_active: `The ${p.club} club is active: you can now create your leagues`,
   } as Record<string, string>)[kind] ?? "New notification",
   mailSubject: (tournament: string) => `Registration open: ${tournament}`,
   mailIntro: (league: string) => `A new tournament has opened in the ${league} league.`,

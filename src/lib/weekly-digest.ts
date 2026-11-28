@@ -60,8 +60,16 @@ async function ownerEmails() {
  * Riepilogo settimanale per il proprietario. Parte anche se non c'è nulla di nuovo:
  * così la chiave di Brevo viene usata almeno una volta a settimana e non scade per inattività.
  */
+/** Club creati negli ultimi 7 giorni, con lo stato (in attesa, attivo o sospeso). */
+async function newClubs(): Promise<string[]> {
+  const since = new Date(Date.now() - 7 * DAY).toISOString();
+  const { data } = await createServiceClient().from("clubs").select("name, status").gte("created_at", since).order("created_at");
+  const label: Record<string, string> = { pending: "in attesa di membri", active: "attivo", suspended: "sospeso" };
+  return (data ?? []).map((c) => `${c.name} (${label[c.status as string] ?? c.status})`);
+}
+
 export async function sendWeeklyDigest(): Promise<{ ok: boolean; error?: string; to?: number }> {
-  const [d, to] = await Promise.all([collect(), ownerEmails()]);
+  const [d, to, clubs] = await Promise.all([collect(), ownerEmails(), newClubs()]);
   if (!to.length) return { ok: false, error: "nessun proprietario con email" };
   const fmt = (iso: string) => new Date(iso).toLocaleString("it-IT", { timeZone: "Europe/Rome", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
   const backupOld = !d.lastBackup || Date.now() - new Date(d.lastBackup.createdAt).getTime() > 2 * DAY;
@@ -82,6 +90,7 @@ export async function sendWeeklyDigest(): Promise<{ ok: boolean; error?: string;
 <h1 style="font-size:20px;margin:0 0 4px">Riepilogo settimanale di PongFu</h1>
 <p style="margin:0;color:#666">Le novità degli ultimi 7 giorni.</p>
 ${section(`Nuovi iscritti (${newcomers.length})`, newcomers, "Nessun nuovo iscritto questa settimana.")}
+${section(`Nuovi club (${clubs.length})`, clubs, "Nessun nuovo club questa settimana.")}
 ${section("Da sistemare", todo, "Niente da sistemare.")}
 ${section("Backup", [backup], "")}
 <p style="margin:28px 0 0"><a href="${SITE_URL}/admin" style="background:#d6181f;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">Apri l'amministrazione</a></p>
@@ -89,6 +98,7 @@ ${section("Backup", [backup], "")}
   const text = [
     "Riepilogo settimanale di PongFu", "",
     `Nuovi iscritti (${newcomers.length}):`, ...(newcomers.length ? newcomers.map((x) => `- ${x}`) : ["- nessuno"]), "",
+    `Nuovi club (${clubs.length}):`, ...(clubs.length ? clubs.map((x) => `- ${x}`) : ["- nessuno"]), "",
     "Da sistemare:", ...(todo.length ? todo.map((x) => `- ${x}`) : ["- niente"]), "",
     `Backup: ${backup}`, "", `${SITE_URL}/admin`,
   ].join("\n");

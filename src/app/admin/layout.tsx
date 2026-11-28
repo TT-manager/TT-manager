@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
+import { createServiceClient } from "@/lib/supabase/admin";
+import { hasServiceKey } from "@/lib/organizer";
 import { logout } from "../login/actions";
 import { tr } from "@/i18n/server";
 import { adminShellText } from "@/i18n/dict/admin-shell";
@@ -24,9 +26,12 @@ async function Loading() {
 async function Header() {
   const t = await tr(adminShellText);
   const admin = await requireAdmin(); // controllo sul database a ogni richiesta
+  // Chi amministra almeno un club vede la sezione Club (con i suoi club).
+  const clubAdmin = admin.role !== "owner" && hasServiceKey()
+    && Boolean((await createServiceClient().from("club_admins").select("club_id").eq("user_id", admin.userId).limit(1)).data?.length);
   const items = [
     { href: "/admin", label: t.navOverview },
-    ...(admin.role === "owner" ? [{ href: "/admin/club", label: t.navClubs }] : []),
+    ...(admin.role === "owner" || clubAdmin ? [{ href: "/admin/club", label: t.navClubs }] : []),
     { href: "/admin/campionati", label: t.navLeagues },
     { href: "/admin/tornei", label: t.navTournaments },
     { href: "/admin/avvisi", label: t.navNotices },

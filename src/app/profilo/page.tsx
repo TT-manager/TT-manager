@@ -13,6 +13,9 @@ import { cancelRequest, toggleAdminOnly, updateProfile } from "./actions";
 import { getLocale, tr } from "@/i18n/server";
 import { intlTag } from "@/i18n/locale";
 import { accountProfileText } from "@/i18n/dict/account-profile";
+import { clubsText } from "@/i18n/dict/clubs";
+import { myClubs } from "@/lib/club-membership";
+import { hasServiceKey } from "@/lib/organizer";
 
 export async function generateMetadata() {
   return { title: (await tr(accountProfileText)).title };
@@ -32,7 +35,8 @@ export default async function ProfilePage() {
 
 async function Profile() {
   const account = await requireAccount("/profilo");
-  const [t, l] = await Promise.all([tr(accountProfileText), getLocale()]);
+  const [t, l, tc] = await Promise.all([tr(accountProfileText), getLocale(), tr(clubsText)]);
+  const clubs = hasServiceKey() ? await myClubs(account.userId) : [];
   const svc = createServiceClient();
   const [{ data: memberships }, { data: requests }, { data: all }, { data: friendlies }, { count: friendRequests }] = await Promise.all([
     svc.from("championship_players").select("rating, games_played, championships(id, name, slug, kind, settings)").eq("player_id", account.player.id),
@@ -92,6 +96,26 @@ async function Profile() {
               </li>))}
           </ul>
         </section>)}
+
+      <section>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold">{tc.myClubsTitle}</h2>
+          <Link href="/club/nuovo" className="btn-outline px-3 py-1.5 text-sm">＋ {tc.createOwnClub}</Link>
+        </div>
+        {clubs.length === 0 ? <p className={`mt-2 ${muted}`}>{tc.noMyClubs}</p> : (
+          <ul className="mt-2 divide-y">
+            {clubs.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <Link href={`/club/${c.slug}`} className="font-medium hover:underline">{c.name}</Link>
+                <span className="flex flex-wrap gap-1.5">
+                  {c.invited && <span className="rounded-full bg-green-600 px-2 text-xs font-bold text-white">{tc.invitationBadge}</span>}
+                  {c.status === "pending" && <span className="rounded-full bg-amber-400 px-2 text-xs font-bold text-ink">{tc.pendingBadge}</span>}
+                  {c.status === "suspended" && <span className="badge-muted">{tc.suspendedBadge}</span>}
+                  {c.admin && <span className="badge-muted">{tc.adminBadge}</span>}
+                </span>
+              </li>))}
+          </ul>)}
+      </section>
 
       <section>
         <h2 className="text-xl font-semibold">{t.myLeagues}</h2>

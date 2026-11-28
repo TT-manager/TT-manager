@@ -9,8 +9,9 @@ const COLUMNS = "id, name, slug, description, city";
 
 /** Indirizzo leggibile a partire dal nome (es. «Ping Pong Epyco» → «ping-pong-epyco»). */
 export function slugify(name: string, fallback = "club") {
-  return name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+  const slug = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50) || fallback;
+  return slug === "nuovo" ? "nuovo-club" : slug; // /club/nuovo è la pagina per crearne uno
 }
 
 export async function listClubs(): Promise<Club[]> {

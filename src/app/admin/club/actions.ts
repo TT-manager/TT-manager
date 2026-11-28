@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireOwner } from "@/lib/auth";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { slugify } from "@/lib/club";
+import { clubPeople, makeClubAdmin, requireClubManager } from "@/lib/club-membership";
 import type { ActionState } from "@/components/action-form";
 import { tr } from "@/i18n/server";
 import { clubsText } from "@/i18n/dict/clubs";
@@ -21,7 +22,7 @@ async function readClub(formData: FormData) {
   return { name, description: description || null } as const;
 }
 
-/** Nuovo club (solo il proprietario del sito): poi si apre la sua pagina per assegnare circuiti e amministratori. */
+/** Nuovo club dal proprietario del sito: è subito attivo. Poi si apre la sua pagina per circuiti e amministratori. */
 export async function createClub(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const owner = await requireOwner();
   const t = await tr(clubsText);
@@ -31,30 +32,31 @@ export async function createClub(_prev: ActionState, formData: FormData): Promis
   const base = slugify(v.name);
   for (let i = 0; i < 20; i++) {
     const slug = i === 0 ? base : `${base}-${i + 1}`;
-    const { data, error } = await svc.from("clubs").insert({ ...v, slug, created_by: owner.userId }).select("id").single();
+    const { data, error } = await svc.from("clubs")
+      .insert({ ...v, slug, created_by: owner.userId, status: "active", activated_at: new Date().toISOString() }).select("id").single();
     if (!error) { revalidatePath("/admin/club"); redirect(`/admin/club/${data.id}`); }
     if (error.code !== "23505") return { error: t.cantSave };
-    // Nome già usato (indice sul nome) o solo indirizzo già usato: nel primo caso ci si ferma.
     if (error.message.includes("clubs_name_unique")) return { error: t.nameTaken };
   }
   return { error: t.cantSave };
 }
 
+/** Nome e descrizione: il proprietario o un amministratore del club. */
 export async function updateClub(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireOwner();
   const t = await tr(clubsText);
   const id = str(formData, "club_id");
   if (!UUID.test(id)) return { error: t.cantSave };
+  await requireClubManager(id);
   const v = await readClub(formData);
   if ("error" in v) return { error: v.error };
   const { error } = await createServiceClient().from("clubs").update(v).eq("id", id);
   if (error?.code === "23505") return { error: t.nameTaken };
   if (error) return { error: t.cantSave };
-  revalidatePath("/admin/club", "layout"); refresh();
+  revalidatePath("/admin/club", "layout"); revalidatePath("/club", "layout"); refresh();
   return { ok: t.saved };
 }
 
-/** Mette un circuito nel club (anche spostandolo da un altro) o lo toglie. I poteri degli amministratori seguono da soli. */
+/** Solo il proprietario: mette un circuito nel club (anche spostandolo da un altro) o lo toglie. */
 export async function setCircuitClub(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireOwner();
   const t = await tr(clubsText);
@@ -70,35 +72,54 @@ export async function setCircuitClub(_prev: ActionState, formData: FormData): Pr
   return { ok: remove ? t.circuitRemoved : t.circuitAdded };
 }
 
+/**
+ * Nomina un amministratore del club: il proprietario sceglie tra gli amministratori del sito e le persone del club,
+ * un amministratore del club tra le persone del club (membri e giocatori dei suoi circuiti).
+ */
 export async function addClubAdmin(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireOwner();
   const t = await tr(clubsText);
   const clubId = str(formData, "club_id");
   const userId = str(formData, "user_id");
   if (!UUID.test(clubId) || !UUID.test(userId)) return { error: t.cantSave };
+  const me = await requireClubManager(clubId);
   const svc = createServiceClient();
-  // Solo tra gli amministratori del sito (servono per entrare nella gestione).
-  const { data: admin } = await svc.from("admins").select("user_id").eq("user_id", userId).maybeSingle();
-  if (!admin) return { error: t.cantSave };
-  const { error } = await svc.from("club_admins").upsert({ club_id: clubId, user_id: userId }, { onConflict: "club_id,user_id", ignoreDuplicates: true });
-  if (error) return { error: t.cantSave };
+  const inClub = (await clubPeople(clubId)).some((p) => p.userId === userId);
+  const siteAdmin = me.owner && Boolean((await svc.from("admins").select("user_id").eq("user_id", userId).maybeSingle()).data);
+  if (!inClub && !siteAdmin) return { error: t.cantSave };
+  await makeClubAdmin(clubId, userId);
   refresh();
   return { ok: t.adminAdded };
 }
 
+/** Toglie un amministratore del club (un amministratore del club non può togliere se stesso, per non lasciarlo senza nessuno). */
 export async function removeClubAdmin(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireOwner();
   const t = await tr(clubsText);
   const clubId = str(formData, "club_id");
   const userId = str(formData, "user_id");
   if (!UUID.test(clubId) || !UUID.test(userId)) return { error: t.cantSave };
+  const me = await requireClubManager(clubId);
+  if (!me.owner && userId === me.userId) return { error: t.cantRemoveSelf };
   const { error } = await createServiceClient().from("club_admins").delete().eq("club_id", clubId).eq("user_id", userId);
   if (error) return { error: t.cantSave };
   refresh();
   return { ok: t.adminRemoved };
 }
 
-/** Elimina il club: i suoi circuiti restano, senza club (e senza i poteri che venivano dal club). */
+/** Solo il proprietario: sospende o riattiva un club. */
+export async function setClubSuspended(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireOwner();
+  const t = await tr(clubsText);
+  const id = str(formData, "club_id");
+  if (!UUID.test(id)) return { error: t.cantSave };
+  const on = formData.get("on") === "1";
+  const { error } = await createServiceClient().from("clubs")
+    .update(on ? { status: "suspended" } : { status: "active", activated_at: new Date().toISOString() }).eq("id", id);
+  if (error) return { error: t.cantSave };
+  revalidatePath("/admin/club", "layout"); revalidatePath("/club", "layout"); refresh();
+  return { ok: on ? t.suspended : t.unsuspended };
+}
+
+/** Solo il proprietario: elimina il club. I suoi circuiti restano, senza club (e senza i poteri che venivano dal club). */
 export async function deleteClub(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireOwner();
   const t = await tr(clubsText);
