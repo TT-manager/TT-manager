@@ -96,7 +96,7 @@ export async function requireTournamentManager(tournamentId: string): Promise<To
 export async function managedChampionships() {
   const admin = await requireAdmin();
   const supabase = await createServerSupabase();
-  const { data: all } = await supabase.from("championships").select("id, name, slug, kind, settings").order("name");
+  const { data: all } = await supabase.from("championships").select("id, name, slug, kind, settings, club_id").order("name");
   if (admin.role === "owner") return all ?? [];
   const { data: mine } = await supabase.from("championship_admins").select("championship_id").eq("user_id", admin.userId);
   const ids = new Set((mine ?? []).map((r) => r.championship_id as string));

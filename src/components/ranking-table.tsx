@@ -14,7 +14,7 @@ export async function RankingTable({ rows, label, limit, highlight }: { rows: Ra
     <div className="card mt-3 overflow-x-auto !p-0">
       <table className="w-full text-left">
         <thead className="bg-ink text-xs uppercase tracking-wide text-white">
-          <tr><th className="py-2.5 pl-4">#</th><th>{t.player}</th><th className="hidden sm:table-cell">{t.club}</th>
+          <tr><th className="py-2.5 pl-4">#</th><th>{t.player}</th>
             <th className="text-right">{t.matches}</th><th className="pr-4 text-right">{label}</th></tr>
         </thead>
         <tbody>
@@ -29,7 +29,6 @@ export async function RankingTable({ rows, label, limit, highlight }: { rows: Ra
                 <Link href={`/giocatore/${r.player_id}`} className="flex items-center gap-2 font-medium hover:text-brand">
                   <Avatar name={r.full_name} path={r.avatar_path} size="h-8 w-8 text-[0.7rem]" />{r.full_name}</Link>
               </td>
-              <td className="hidden text-muted sm:table-cell">{r.club}</td>
               <td className="text-right tabular-nums text-muted">{r.games_played}</td>
               <td className="pr-4 text-right font-display text-xl font-bold tabular-nums">{r.rating}</td>
             </tr>

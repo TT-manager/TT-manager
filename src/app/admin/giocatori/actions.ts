@@ -5,9 +5,7 @@ import { requireOwner, requirePlayerManager } from "@/lib/auth";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { clearAvatar } from "@/lib/avatar-server";
 import { hasServiceKey } from "@/lib/organizer";
-import { parseClubChoice } from "@/lib/clubs";
-import { getLocale, tr } from "@/i18n/server";
-import { clubErrorText } from "@/i18n/dict/account-clubs";
+import { tr } from "@/i18n/server";
 import { adminShellText } from "@/i18n/dict/admin-shell";
 
 export type FormState = { error?: string; ok?: string };
@@ -15,11 +13,9 @@ export type FormState = { error?: string; ok?: string };
 async function parsePlayer(formData: FormData) {
   const t = await tr(adminShellText);
   const full_name = String(formData.get("full_name") ?? "").trim();
-  const club = parseClubChoice((k) => formData.get(k), false);
   if (full_name.length < 2) return { error: t.nameRequired } as const;
   if (full_name.length > 80) return { error: t.nameTooLong } as const;
-  if ("error" in club) return { error: clubErrorText(club.error, await getLocale()) } as const;
-  return { value: { full_name, club_id: club.kind === "existing" ? club.clubId : null } } as const;
+  return { value: { full_name } } as const;
 }
 
 /** Nuovo giocatore dall'elenco generale (solo proprietario; gli amministratori li creano dal circuito). */
@@ -36,7 +32,7 @@ export async function addPlayer(_prev: FormState, formData: FormData): Promise<F
   return { ok: t.playerAdded(parsed.value.full_name) };
 }
 
-/** Nome e circolo: anche l'amministratore di un circuito del giocatore. Attivo/disattivato solo il proprietario. */
+/** Nome: anche l'amministratore di un circuito del giocatore. Attivo/disattivato solo il proprietario. */
 export async function updatePlayer(_prev: FormState, formData: FormData): Promise<FormState> {
   const t = await tr(adminShellText);
   const id = String(formData.get("id") ?? "");

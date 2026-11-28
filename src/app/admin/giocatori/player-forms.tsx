@@ -1,10 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useState } from "react";
 import { addPlayer, deletePlayer, removePlayerAvatar, setPlayerActive, updatePlayer, type FormState } from "./actions";
 import { Avatar } from "@/components/avatar";
-import { ClubPicker } from "@/components/club-picker";
-import { clubLabel, type Club } from "@/lib/clubs";
 import { normName } from "@/lib/names";
 import { useTr } from "@/i18n/client";
 import { adminShellText } from "@/i18n/dict/admin-shell";
@@ -15,37 +13,35 @@ const msg = (s: FormState) =>
   : s.ok ? <p className="text-sm text-green-700 dark:text-green-400">{s.ok}</p> : null;
 
 export type AdminPlayer = {
-  id: string; full_name: string; club_id: string | null; active: boolean; championships: string[]; avatar_path: string | null; hasAccount: boolean;
+  id: string; full_name: string; active: boolean; championships: string[]; avatar_path: string | null; hasAccount: boolean;
 };
 
 /** «+ Nuovo giocatore»: modulo che si apre a richiesta. */
-export function AddPlayerForm({ clubs }: { clubs: Club[] }) {
+export function AddPlayerForm() {
   const t = useTr(adminShellText);
   const [state, action, pending] = useActionState<FormState, FormData>(addPlayer, {});
   return (
     <details className="group mt-4 rounded-lg border border-dashed" open={Boolean(state.error)}>
       <summary className="cursor-pointer list-none px-4 py-3 font-semibold hover:text-brand">＋ {t.newPlayer}</summary>
-      <form action={action} className="grid gap-3 px-4 pb-4 sm:grid-cols-[1fr_1fr_auto]">
+      <form action={action} className="grid gap-3 px-4 pb-4 sm:grid-cols-[1fr_auto]">
         <input name="full_name" placeholder={t.fullName} required className={input} aria-label={t.fullName} />
-        <ClubPicker clubs={clubs} className={`${input} w-full`} />
         <button disabled={pending} className="btn-primary">{t.add}</button>
-        <div className="sm:col-span-3">{msg(state)}</div>
+        <div className="sm:col-span-2">{msg(state)}</div>
       </form>
     </details>
   );
 }
 
 /** Elenco dei giocatori in sola lettura, con ricerca e filtro: ogni riga apre la scheda del giocatore. */
-export function PlayersTable({ players, clubs }: { players: AdminPlayer[]; clubs: Club[] }) {
+export function PlayersTable({ players }: { players: AdminPlayer[] }) {
   const t = useTr(adminShellText);
   const [q, setQ] = useState("");
   const [show, setShow] = useState<"all" | "active" | "inactive">("all");
-  const clubName = useMemo(() => new Map(clubs.map((c) => [c.id, clubLabel(c)])), [clubs]);
   const shown = players.filter((p) => {
     if (show === "active" && !p.active) return false;
     if (show === "inactive" && p.active) return false;
     if (!q.trim()) return true;
-    const hay = normName([p.full_name, clubName.get(p.club_id ?? "") ?? "", ...p.championships].join(" "));
+    const hay = normName([p.full_name, ...p.championships].join(" "));
     return normName(q).split(" ").every((w) => hay.includes(w));
   });
   return (
@@ -62,7 +58,6 @@ export function PlayersTable({ players, clubs }: { players: AdminPlayer[]; clubs
       <p className="mt-2 text-sm text-muted">{t.playersShown(shown.length, players.length)} {t.playersTapHint}</p>
       <ul className="mt-3 divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
         {shown.map((p) => {
-          const club = clubName.get(p.club_id ?? "");
           return (
             <li key={p.id}>
               <Link href={`/admin/giocatori/${p.id}`} className={`flex items-center gap-3 px-3 py-2.5 transition hover:bg-brand/5 ${p.active ? "" : "opacity-60"}`}>
@@ -73,7 +68,7 @@ export function PlayersTable({ players, clubs }: { players: AdminPlayer[]; clubs
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{p.full_name}</span>
                   <span className="block truncate text-xs text-muted">
-                    {[club, p.championships.length ? p.championships.join(", ") : t.inNoLeague].filter(Boolean).join(" · ")}</span>
+                    {p.championships.length ? p.championships.join(", ") : t.inNoLeague}</span>
                 </span>
                 {!p.active && <span className="badge-muted shrink-0">{t.inactive}</span>}
                 <span aria-hidden="true" className="text-xl text-muted">›</span>
@@ -87,8 +82,8 @@ export function PlayersTable({ players, clubs }: { players: AdminPlayer[]; clubs
   );
 }
 
-/** Scheda del giocatore: modifica di nome, circolo e stato. */
-export function EditPlayerForm({ player, clubs }: { player: { id: string; full_name: string; club_id: string | null; active: boolean }; clubs: Club[] }) {
+/** Scheda del giocatore: modifica del nome (lo stato si cambia col pulsante in cima). */
+export function EditPlayerForm({ player }: { player: { id: string; full_name: string; active: boolean } }) {
   const t = useTr(adminShellText);
   const [state, action, pending] = useActionState<FormState, FormData>(updatePlayer, {});
   return (
@@ -96,8 +91,6 @@ export function EditPlayerForm({ player, clubs }: { player: { id: string; full_n
       <input type="hidden" name="id" value={player.id} />
       <label className="grid gap-1 text-sm">{t.name}
         <input name="full_name" defaultValue={player.full_name} required className={input} /></label>
-      <div className="grid gap-1 text-sm">{t.club}
-        <ClubPicker clubs={clubs} defaultValue={player.club_id ?? ""} className={`${input} w-full`} /></div>
       {/* Lo stato si cambia con il pulsante in cima alla scheda: qui si conserva com'è. */}
       {player.active && <input type="hidden" name="active" value="on" />}
       <div className="flex flex-wrap items-center gap-3">

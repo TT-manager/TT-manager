@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { safeNext } from "@/lib/account";
-import { listClubs } from "@/lib/clubs-server";
 import { SignupForm } from "../login/login-form";
 import { tr } from "@/i18n/server";
 import { accountLoginText } from "@/i18n/dict/account-login";
@@ -21,6 +20,6 @@ export default async function SignupPage({ searchParams }: PageProps<"/registrat
 }
 
 async function WithParams({ searchParams }: { searchParams: PageProps<"/registrati">["searchParams"] }) {
-  const [{ next }, clubs] = await Promise.all([searchParams, listClubs()]);
-  return <SignupForm next={typeof next === "string" ? safeNext(next) : undefined} clubs={clubs} />;
+  const { next } = await searchParams;
+  return <SignupForm next={typeof next === "string" ? safeNext(next) : undefined} />;
 }

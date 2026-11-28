@@ -6,13 +6,10 @@ import { clearAvatar } from "@/lib/avatar-server";
 import { imageKind } from "@/lib/avatar";
 import { createServiceClient } from "@/lib/supabase/admin";
 import type { ActionState } from "@/components/action-form";
-import { parseClubChoice } from "@/lib/clubs";
 import { sameNameMatch } from "@/lib/names";
-import { createClubRequest } from "@/lib/clubs-server";
 import { setAdminOnly } from "@/lib/admin-only";
-import { getLocale, tr } from "@/i18n/server";
+import { tr } from "@/i18n/server";
 import { accountProfileText } from "@/i18n/dict/account-profile";
-import { clubErrorText } from "@/i18n/dict/account-clubs";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -22,32 +19,12 @@ export async function updateProfile(_prev: ActionState, formData: FormData): Pro
   const t = await tr(accountProfileText);
   const fullName = str(formData, "full_name");
   if (fullName.length < 2 || fullName.length > 80) return { error: t.nameLength };
-  const club = parseClubChoice((k) => formData.get(k));
-  if ("error" in club) return { error: clubErrorText(club.error, await getLocale()) };
-  const svc = createServiceClient();
-  const update: { full_name: string; club_id?: string | null } = { full_name: fullName };
-  if (club.kind !== "request") update.club_id = club.kind === "existing" ? club.clubId : null;
-  const { error } = await svc.from("players").update(update).eq("id", account.player.id);
-  if (error?.code === "23503") return { error: t.clubGone };
+  const { error } = await createServiceClient().from("players").update({ full_name: fullName }).eq("id", account.player.id);
   if (error) return { error: t.saveFailed };
-  if (club.kind === "request") {
-    const r = await createClubRequest(account.userId, club.name, club.city);
-    if (r.existingId) await svc.from("players").update({ club_id: r.existingId }).eq("id", account.player.id);
-    refresh();
-    if (r.existingId) return { ok: t.clubAlreadyListedAdded };
-    if (r.error) return { error: r.error };
-    return { ok: t.savedClubRequested };
-  }
   refresh();
   return { ok: t.saved };
 }
 
-export async function cancelClubRequest(): Promise<ActionState> {
-  const account = await requireAccount("/profilo");
-  await createServiceClient().from("club_requests").delete().eq("user_id", account.userId).eq("status", "pending");
-  refresh();
-  return { ok: (await tr(accountProfileText)).requestCancelled };
-}
 
 /**
  * Richiesta di partecipazione. Con un invito valido e senza «sono già in classifica»

@@ -1,17 +1,6 @@
-import { dict, type Locale } from "../locale";
+import { dict } from "../locale";
 
-/** Messaggi di `parseClubChoice` (src/lib/clubs.ts, restano in italiano) e loro traduzione. */
-const CLUB_ERRORS_EN: Record<string, string> = {
-  "Scegli un circolo dall'elenco.": "Choose a club from the list.",
-  "Scrivi il nome del circolo (2-80 caratteri).": "Enter the club name (2-80 characters).",
-  "Nome della città troppo lungo.": "City name too long.",
-  "Circolo non valido.": "Invalid club.",
-};
-
-/** Errore della scelta del circolo nella lingua `l` (l'italiano resta com'è). */
-export const clubErrorText = (msg: string, l: Locale) => (l === "en" ? CLUB_ERRORS_EN[msg] ?? msg : msg);
-
-/** Messaggi di src/lib/clubs-server.ts e src/lib/account.ts mostrati all'utente. */
+/** Messaggi di src/lib/account.ts mostrati all'utente. */
 export const accountLibText = dict({
   clubAlreadyListed: (name: string) => `«${name}» è già nell'elenco: sceglilo dal menu.`,
   clubRequestPending: "Hai già una richiesta di circolo in attesa.",

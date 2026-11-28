@@ -3,8 +3,6 @@ import { notFound } from "next/navigation";
 import { managedChampionships, requirePlayerManager } from "@/lib/auth";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { hasServiceKey } from "@/lib/organizer";
-import { listClubs } from "@/lib/clubs-server";
-import { clubLabel } from "@/lib/clubs";
 import { avatarUrl } from "@/lib/avatar";
 import { Avatar } from "@/components/avatar";
 import { pointsLabel, statusLabel } from "@/lib/labels";
@@ -29,15 +27,14 @@ export default async function AdminPlayerPage({ params }: PageProps<"/admin/gioc
   const owner = (await requirePlayerManager(id)).role === "owner";
   const [t, l] = [await tr(adminShellText), await getLocale()];
   const svc = createServiceClient();
-  const { data: p } = await svc.from("players").select("id, full_name, club_id, active, avatar_path, user_id, created_at").eq("id", id).maybeSingle();
+  const { data: p } = await svc.from("players").select("id, full_name, active, avatar_path, user_id, created_at").eq("id", id).maybeSingle();
   if (!p) notFound();
   const date = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString(intlTag(l), { day: "numeric", month: "short", year: "numeric" }) : "—");
 
   // L'amministratore di circuito vede solo ciò che riguarda i circuiti che gestisce (niente email, niente amichevoli).
   const managed = owner ? null : new Set((await managedChampionships()).map((c) => c.id as string));
   const inScope = (cid: unknown) => managed === null || (typeof cid === "string" && managed.has(cid));
-  const [clubs, { data: allMemberships }, { data: positions }, { data: entries }, { data: allChallenges }, user] = await Promise.all([
-    listClubs(),
+  const [{ data: allMemberships }, { data: positions }, { data: entries }, { data: allChallenges }, user] = await Promise.all([
     svc.from("championship_players").select("rating, games_played, championships(id, name, slug, settings)").eq("player_id", id),
     svc.from("championship_ranking").select("championship_id, position, games_played").eq("player_id", id),
     svc.from("entry_members").select("tournament_id").eq("player_id", id),
@@ -60,7 +57,6 @@ export default async function AdminPlayerPage({ params }: PageProps<"/admin/gioc
   const { data: opponents } = opponentIds.length ? await svc.from("players").select("id, full_name").in("id", opponentIds) : { data: [] };
   const oppName = new Map((opponents ?? []).map((o) => [o.id as string, o.full_name as string]));
   const posOf = new Map((positions ?? []).map((x) => [x.championship_id as string, (x.games_played as number) > 0 ? x.position as number : null]));
-  const club = clubs.find((c) => c.id === p.club_id);
   const photo = avatarUrl(p.avatar_path as string | null);
 
   return (
@@ -73,7 +69,6 @@ export default async function AdminPlayerPage({ params }: PageProps<"/admin/gioc
           <h1 className="font-display text-3xl font-bold uppercase">{p.full_name as string}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
             {p.active ? <span className="badge-open">{t.active}</span> : <span className="badge-muted">{t.inactive}</span>}
-            {club && <span>{clubLabel(club)}</span>}
             <Link href={`/giocatore/${id}`} className="link">{t.publicCard}</Link>
           </p>
           {owner && <div className="mt-3"><ToggleActiveButton id={id} active={p.active as boolean} /></div>}
@@ -92,7 +87,7 @@ export default async function AdminPlayerPage({ params }: PageProps<"/admin/gioc
 
         <section className={box}>
           <h2 className={h2}>{t.details}</h2>
-          <EditPlayerForm player={{ id, full_name: p.full_name as string, club_id: p.club_id as string | null, active: p.active as boolean }} clubs={clubs} />
+          <EditPlayerForm player={{ id, full_name: p.full_name as string, active: p.active as boolean }} />
         </section>
 
         <section className={box}>

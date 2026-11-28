@@ -2,7 +2,9 @@
 import { refresh, revalidatePath } from "next/cache";
 import { notifyUsers } from "@/lib/notifications";
 import { redirect } from "next/navigation";
-import { requireChampionshipManager, requireOwner } from "@/lib/auth";
+import { requireAdmin, requireChampionshipManager, requireOwner } from "@/lib/auth";
+import { clubsAdministeredBy } from "@/lib/club";
+import { clubsText } from "@/i18n/dict/clubs";
 import { randomBytes } from "node:crypto";
 import { attachToChampionship, mergeDuplicate } from "@/lib/account";
 import { recomputeChampionship } from "@/lib/closing";
@@ -14,10 +16,8 @@ import type { ActionState } from "@/components/action-form";
 import type { ResultState } from "@/components/match-form";
 import { adminDecideChallenge } from "@/lib/challenges";
 import { setsFromForm } from "@/lib/domain/score";
-import { parseClubChoice } from "@/lib/clubs";
 import { getLocale, tr } from "@/i18n/server";
 import { adminLeaguesText } from "@/i18n/dict/admin-leagues";
-import { clubErrorText } from "@/i18n/dict/account-clubs";
 import { translateDomainError } from "@/i18n/domain-errors";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -40,18 +40,27 @@ function slugify(name: string) {
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50) || "circuito";
 }
 
+/**
+ * Nuovo circuito: il proprietario lo crea in un club a scelta (o senza club); l'amministratore di un club
+ * solo dentro un club che amministra (le regole del database lo controllano di nuovo).
+ */
 export async function createChampionship(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const owner = await requireOwner();
+  const admin = await requireAdmin();
   const t = await tr(adminLeaguesText);
   const name = str(formData, "name");
   const kind = str(formData, "kind") === "doubles" ? "doubles" : "singles";
   if (name.length < 2 || name.length > 100) return { error: t.nameRequired };
+  const clubId = UUID.test(str(formData, "club_id")) ? str(formData, "club_id") : null;
+  if (admin.role !== "owner") {
+    const mine = await clubsAdministeredBy(admin.userId);
+    if (!clubId || !mine.some((c) => c.id === clubId)) return { error: (await tr(clubsText)).mustPickClub };
+  }
   const supabase = await createServerSupabase();
   const base = slugify(name);
   for (let i = 0; i < 20; i++) {
     const slug = i === 0 ? base : `${base}-${i + 1}`;
     const { data, error } = await supabase.from("championships")
-      .insert({ name, slug, kind, settings: DEFAULT_RANKING, created_by: owner.userId }).select("id").single();
+      .insert({ name, slug, kind, settings: DEFAULT_RANKING, created_by: admin.userId, club_id: clubId }).select("id").single();
     if (!error) redirect(`/admin/campionati/${data.id}`);
     if (error.code !== "23505") return { error: t.cantCreateLeague };
   }
@@ -91,13 +100,10 @@ export async function addMembers(_prev: ActionState, formData: FormData): Promis
   // Scegliere tra i giocatori già in anagrafica (di tutta la piattaforma) può solo il proprietario.
   const ids = admin.role === "owner" ? formData.getAll("player_id").map(String).filter((x) => UUID.test(x)) : [];
   const name = str(formData, "new_name");
-  const club = parseClubChoice((k) => formData.get(k), false);
   const supabase = await createServerSupabase();
   if (name) {
     if (name.length < 2 || name.length > 80) return { error: t.nameLength };
-    if ("error" in club) return { error: clubErrorText(club.error, await getLocale()) };
-    const { data, error } = await supabase.from("players")
-      .insert({ full_name: name, club_id: club.kind === "existing" ? club.clubId : null }).select("id").single();
+    const { data, error } = await supabase.from("players").insert({ full_name: name }).select("id").single();
     if (error) return { error: t.cantCreatePlayer };
     ids.push(data.id as string);
   }

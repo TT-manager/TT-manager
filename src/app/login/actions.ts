@@ -2,13 +2,11 @@
 import { redirect } from "next/navigation";
 import { cookieInvite, inviteFromPath } from "@/lib/invites";
 import { safeNext } from "@/lib/account";
-import { parseClubChoice } from "@/lib/clubs";
 import { siteOrigin as origin } from "@/lib/origin";
 import { LEGAL_UPDATED } from "@/lib/site";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { getLocale, tr } from "@/i18n/server";
 import { accountLoginText } from "@/i18n/dict/account-login";
-import { clubErrorText } from "@/i18n/dict/account-clubs";
 
 export type LoginState = { error?: string; ok?: string };
 
@@ -30,11 +28,9 @@ export async function signup(_prev: LoginState, formData: FormData): Promise<Log
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   const fullName = String(formData.get("full_name") ?? "").trim();
-  const club = parseClubChoice((k) => formData.get(k));
   const next = safeNext(formData.get("next"));
   const t = await tr(accountLoginText);
   if (fullName.length < 2 || fullName.length > 80) return { error: t.nameLength };
-  if ("error" in club) return { error: clubErrorText(club.error, await getLocale()) };
   if (!/^\S+@\S+\.\S+$/.test(email)) return { error: t.invalidEmail };
   if (password.length < 8) return { error: t.passwordTooShort };
   // Le due caselle sono obbligatorie anche sul server: chi aggira il modulo non si registra.
@@ -47,8 +43,6 @@ export async function signup(_prev: LoginState, formData: FormData): Promise<Log
     options: {
       data: {
         full_name: fullName,
-        club_id: club.kind === "existing" ? club.clubId : null,
-        club_request: club.kind === "request" ? { name: club.name, city: club.city } : null,
         invite,
         locale: await getLocale(),
         // Prova dell'accettazione: quando, e a quale versione dei testi legali.

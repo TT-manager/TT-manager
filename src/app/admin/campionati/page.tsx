@@ -5,7 +5,9 @@ import { createChampionship } from "./actions";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { hasServiceKey } from "@/lib/organizer";
+import { clubsAdministeredBy, listClubs } from "@/lib/club";
 import { tr } from "@/i18n/server";
+import { clubsText } from "@/i18n/dict/clubs";
 import { adminLeaguesText } from "@/i18n/dict/admin-leagues";
 
 export async function generateMetadata() {
@@ -15,7 +17,12 @@ const input = "rounded border bg-transparent px-3 py-2";
 
 export default async function ChampionshipsPage() {
   const [admin, list] = await Promise.all([getAdmin(), managedChampionships()]);
-  const t = await tr(adminLeaguesText);
+  const [t, tc] = [await tr(adminLeaguesText), await tr(clubsText)];
+  const owner = admin?.role === "owner";
+  // Dove si può creare un circuito: il proprietario in qualunque club (o senza), gli altri nei club che amministrano.
+  const clubs = owner ? await listClubs() : admin ? await clubsAdministeredBy(admin.userId) : [];
+  const clubName = new Map(clubs.map((c) => [c.id, c.name]));
+  const allClubNames = owner ? clubName : new Map((await listClubs()).map((c) => [c.id, c.name]));
   const ids = list.map((c) => c.id as string);
   const supabase = await createServerSupabase();
   const [{ data: members }, { data: tournaments }, { data: requests }, { data: disputed }] = ids.length ? await Promise.all([
@@ -47,6 +54,7 @@ export default async function ChampionshipsPage() {
                       <span className="min-w-0">
                         <span className="block truncate font-display text-xl font-bold uppercase">{c.name as string}</span>
                         <span className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+                          {c.club_id && allClubNames.get(c.club_id as string) && <span className="font-semibold text-foreground">{allClubNames.get(c.club_id as string)}</span>}
                           <span className="badge-muted">{c.kind === "doubles" ? t.doubles : t.singles}</span>
                           {t.membersCount(count(members as Row[] | null, id))}
                           {live > 0 && <span className="badge-live"><span className="live-dot" /> {t.liveCount(live)}</span>}
@@ -64,11 +72,17 @@ export default async function ChampionshipsPage() {
               })}
             </ul>}
       </div>
-      {admin?.role === "owner" && (
+      {(owner || clubs.length > 0) && (
         <section className="border-t-2 border-line pt-8">
           <h2 className="text-lg font-semibold">＋ {t.newLeague}</h2>
           <div className="mt-3 rounded-lg border border-dashed p-4">
           <ActionForm action={createChampionship} submitLabel={t.createLeague}>
+            {clubs.length > 0 && (
+              <label className="mb-3 grid gap-1 sm:max-w-sm">{tc.clubField}
+                <select name="club_id" required={!owner} defaultValue={clubs.length === 1 ? clubs[0].id : ""} className={`select-arrow ${input}`}>
+                  {owner ? <option value="">{tc.noClub}</option> : clubs.length > 1 && <option value="" disabled>{tc.clubField}</option>}
+                  {clubs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select></label>)}
             <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
               <label className="grid gap-1">{t.name}<input name="name" required maxLength={100} className={input} placeholder={t.namePlaceholder} /></label>
               <label className="grid gap-1">{t.type}

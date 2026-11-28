@@ -9,9 +9,7 @@ import { Avatar } from "@/components/avatar";
 import { AvatarUploader } from "./avatar-uploader";
 import { formatDeadline, registrationIsOpen } from "@/lib/registration";
 import { logout } from "../login/actions";
-import { cancelClubRequest, cancelRequest, toggleAdminOnly, updateProfile } from "./actions";
-import { ClubPicker } from "@/components/club-picker";
-import { listClubs } from "@/lib/clubs-server";
+import { cancelRequest, toggleAdminOnly, updateProfile } from "./actions";
 import { getLocale, tr } from "@/i18n/server";
 import { intlTag } from "@/i18n/locale";
 import { accountProfileText } from "@/i18n/dict/account-profile";
@@ -36,7 +34,7 @@ async function Profile() {
   const account = await requireAccount("/profilo");
   const [t, l] = await Promise.all([tr(accountProfileText), getLocale()]);
   const svc = createServiceClient();
-  const [{ data: memberships }, { data: requests }, { data: all }, { data: friendlies }, { count: friendRequests }, clubs, { data: clubRequest }] = await Promise.all([
+  const [{ data: memberships }, { data: requests }, { data: all }, { data: friendlies }, { count: friendRequests }] = await Promise.all([
     svc.from("championship_players").select("rating, games_played, championships(id, name, slug, kind, settings)").eq("player_id", account.player.id),
     svc.from("championship_requests").select("id, status, created_at, championships(name, slug)").eq("user_id", account.userId)
       .neq("status", "approved").order("created_at", { ascending: false }).limit(20),
@@ -45,9 +43,6 @@ async function Profile() {
       .order("created_at", { ascending: false }).limit(30),
     svc.from("friendships").select("user_a", { count: "exact", head: true })
       .or(`user_a.eq.${account.userId},user_b.eq.${account.userId}`).eq("status", "pending").neq("requested_by", account.userId),
-    listClubs(),
-    svc.from("club_requests").select("name, city, status").eq("user_id", account.userId)
-      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   type C = { id: string; name: string; slug: string };
   const mine = (memberships ?? []).map((m) => ({ ...(m.championships as unknown as C & { kind: string; settings: unknown }), rating: m.rating as number, games: m.games_played as number }))
@@ -169,19 +164,8 @@ async function Profile() {
       <section>
         <h2 className="text-xl font-semibold">{t.myData}</h2>
         <ActionForm action={updateProfile} submitLabel={t.save} className="mt-2">
-          <div className="grid gap-2 sm:grid-cols-2">
-            <input name="full_name" defaultValue={account.player.full_name} required maxLength={80} className={input} aria-label={t.fullName} />
-            <ClubPicker clubs={clubs} defaultValue={account.player.club_id ?? ""} allowRequest={clubRequest?.status !== "pending"} className={`${input} w-full`} />
-          </div>
+          <input name="full_name" defaultValue={account.player.full_name} required maxLength={80} className={`${input} w-full sm:max-w-sm`} aria-label={t.fullName} />
         </ActionForm>
-        {clubRequest?.status === "pending" && (
-          <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
-            <span className="badge">{t.pending}</span>
-            <span>{t.clubRequestedBefore}<strong>{clubRequest.name}</strong>{clubRequest.city ? ` (${clubRequest.city})` : ""}.</span>
-            <ActionForm action={cancelClubRequest} submitLabel={t.cancelRequest} primary={false} inline />
-          </div>)}
-        {clubRequest?.status === "rejected" && !account.player.club_id && (
-          <p className={`mt-2 ${muted}`}>{t.clubRejected(clubRequest.name)}</p>)}
         <div className={`mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 ${muted}`}>
           <span>{t.email} {account.email} · <Link href="/nuova-password" className="underline">{t.changePassword}</Link></span>
           <form action={logout}><button className="btn-outline px-3 py-1 text-sm">{t.logout}</button></form>

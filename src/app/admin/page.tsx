@@ -21,11 +21,10 @@ export default async function AdminHome() {
   const supabase = await createServerSupabase();
   const svc = hasServiceKey() ? createServiceClient() : null;
   const none = { count: 0 } as { count: number | null };
-  const [tournaments, players, clubRequests, joinRequests, disputedChallenges] = await Promise.all([
+  const [tournaments, players, joinRequests, disputedChallenges] = await Promise.all([
     supabase.from("tournaments").select("id, name, status, championship_id"),
     // guest_of non è leggibile con il login normale: si conta con la chiave del server.
     (svc ?? supabase).from("players").select("id", { count: "exact", head: true }).is("guest_of", null),
-    owner ? supabase.from("club_requests").select("id", { count: "exact", head: true }).eq("status", "pending") : none,
     ids.length ? supabase.from("championship_requests").select("championship_id").eq("status", "pending").in("championship_id", ids) : { data: [] },
     svc && ids.length ? svc.from("challenges").select("championship_id").eq("status", "disputed").in("championship_id", ids) : { data: [] },
   ]);
@@ -47,7 +46,6 @@ export default async function AdminHome() {
     { n: joins.n, label: t.todoJoin, href: joins.href, name: joins.name },
     { n: disputedMatches ?? 0, label: t.todoDisputedMatches, href: "/admin/tornei", name: null },
     { n: disputes.n, label: t.todoDisputedChallenges, href: disputes.href, name: disputes.name },
-    { n: clubRequests.count ?? 0, label: t.todoClubs, href: "/admin/circoli", name: null },
   ].filter((x) => x.n > 0).map((x) => ({ ...x, text: x.label(x.n) }));
 
   const tiles = [
@@ -57,7 +55,7 @@ export default async function AdminHome() {
     { href: "/admin/avvisi", icon: "notice" as IconName, title: t.navNotices, text: t.homeNotices, stat: null },
     ...(owner ? [
       { href: "/admin/giocatori", icon: "friends" as IconName, title: t.navPlayers, text: t.homePlayers, stat: t.statPlayers(players.count ?? 0) },
-      { href: "/admin/circoli", icon: "clubs" as IconName, title: t.navClubs, text: t.homeClubs, stat: clubRequests.count ? t.statRequests(clubRequests.count) : null, hot: Boolean(clubRequests.count) },
+      { href: "/admin/club", icon: "clubs" as IconName, title: t.navClubs, text: t.homeClubs, stat: null },
       { href: "/admin/amministratori", icon: "admin" as IconName, title: t.navAdmins, text: t.homeAdmins, stat: null },
       { href: "/admin/backup", icon: "backup" as IconName, title: t.navBackup, text: t.homeBackup, stat: null },
     ] : []),

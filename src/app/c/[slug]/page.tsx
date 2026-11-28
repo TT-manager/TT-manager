@@ -3,6 +3,7 @@ import { AnnouncementsBox } from "@/components/announcements";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getAccount } from "@/lib/account";
+import { clubsOfChampionships } from "@/lib/club";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { canSeeChampionship, getChampionshipBySlug, getChampionshipTournaments, getRanking } from "@/lib/data";
 import { statusLabel } from "@/lib/labels";
@@ -35,9 +36,14 @@ async function Championship({ params }: { params: PageProps<"/c/[slug]">["params
   const c = await getChampionshipBySlug(slug);
   if (!c) notFound();
   const [tx, l] = [await tr(publicLeagueText), await getLocale()];
+  const club = (await clubsOfChampionships([c.id])).get(c.id);
+  // Il club che organizza il circuito, sopra il nome.
+  const clubLink = club && (
+    <Link href={`/club/${club.slug}`} className="mb-1 inline-block text-sm font-semibold uppercase tracking-widest text-white hover:text-brand">{club.name} ›</Link>);
   // Circuito non pubblico e chi guarda non ne fa parte: solo il nome e come entrare.
   if (!(await canSeeChampionship(c))) return (
     <header className="mt-4 rounded-2xl bg-ink p-6 text-white shadow-lg">
+      {clubLink}
       <p className="text-sm uppercase tracking-widest text-white/60">{tx.leagueKind(c.kind === "doubles")}</p>
       <h1 className="text-4xl font-bold">{c.name}</h1>
       <p className="mt-3 text-white/80">{tx.membersOnly}</p>
@@ -53,6 +59,7 @@ async function Championship({ params }: { params: PageProps<"/c/[slug]">["params
         <div className="relative p-6">
           <div aria-hidden="true" className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-brand/85" />
           <div className="relative">
+            {clubLink}
             <p className="text-sm uppercase tracking-widest text-white/60">{tx.leagueKind(c.kind === "doubles")}</p>
             <h1 className="text-4xl font-bold">{c.name}</h1>
             <p className="mt-2 text-sm text-white/75">{tx.playersInRanking(rows.length)}</p>

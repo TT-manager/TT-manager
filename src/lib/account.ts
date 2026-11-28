@@ -4,8 +4,6 @@ import { redirect } from "next/navigation";
 import { hasServiceKey } from "./organizer";
 import { createServiceClient } from "./supabase/admin";
 import { createServerSupabase } from "./supabase/server";
-import { createClubRequest } from "./clubs-server";
-import { parseClubChoice } from "./clubs";
 import { tr } from "@/i18n/server";
 import { accountLibText } from "@/i18n/dict/account-clubs";
 
@@ -23,10 +21,10 @@ export async function getAccount(): Promise<Account | null> {
   const claims = data?.claims;
   if (!claims?.sub || !hasServiceKey()) return null;
   const userId = claims.sub, email = String(claims.email ?? "");
-  const meta = (claims.user_metadata ?? {}) as { full_name?: unknown; club_id?: unknown; club_request?: unknown };
+  const meta = (claims.user_metadata ?? {}) as { full_name?: unknown };
   const { data: admin } = await supabase.from("admins").select("role, admin_only").eq("user_id", userId).maybeSingle();
   const adminOnly = Boolean(admin?.admin_only);
-  const player = await ensurePlayer(userId, typeof meta.full_name === "string" ? meta.full_name : "", meta, email, adminOnly);
+  const player = await ensurePlayer(userId, typeof meta.full_name === "string" ? meta.full_name : "", email, adminOnly);
   return { userId, email, isAdmin: Boolean(admin), adminOnly, player };
 }
 
@@ -36,37 +34,15 @@ export async function requireAccount(next: string): Promise<Account> {
   return account;
 }
 
-/** Circolo scelto in registrazione (salvato nei dati dell'account): uno dell'elenco o una richiesta. */
-function signupClub(meta: { club_id?: unknown; club_request?: unknown }) {
-  const req = (meta.club_request ?? null) as { name?: unknown; city?: unknown } | null;
-  const choice = parseClubChoice((k) => ({
-    club_id: req ? "nuovo" : meta.club_id, new_club_name: req?.name, new_club_city: req?.city,
-  } as Record<string, unknown>)[k]);
-  return "error" in choice ? { kind: "none" as const } : choice;
-}
-
-async function ensurePlayer(userId: string, name: string, meta: { club_id?: unknown; club_request?: unknown }, email: string, adminOnly: boolean) {
+async function ensurePlayer(userId: string, name: string, email: string, adminOnly: boolean) {
   const svc = createServiceClient();
   const find = () => svc.from("players").select("id, full_name, club, club_id, avatar_path").eq("user_id", userId).maybeSingle();
   const { data: found } = await find();
   if (found) return found as Account["player"];
   const fullName = (name.trim() || email.split("@")[0] || "Giocatore").slice(0, 80);
-  const club = signupClub(meta);
-  const insert = (clubId: string | null) => svc.from("players")
-    .insert({ full_name: fullName, club_id: clubId, user_id: userId, active: !adminOnly }).select("id, full_name, club, club_id, avatar_path").single();
-  let { data: created, error } = await insert(club.kind === "existing" ? club.clubId : null);
-  if (error?.code === "23503") ({ data: created, error } = await insert(null)); // circolo eliminato nel frattempo
-  if (created) {
-    if (club.kind === "request") {
-      const r = await createClubRequest(userId, club.name, club.city);
-      if (r.existingId) { // il circolo nel frattempo è entrato in elenco: lo assegniamo subito
-        const { data: updated } = await svc.from("players").update({ club_id: r.existingId }).eq("id", created.id)
-          .select("id, full_name, club, club_id, avatar_path").single();
-        if (updated) created = updated;
-      }
-    }
-    return created as Account["player"];
-  }
+  const { data: created, error } = await svc.from("players")
+    .insert({ full_name: fullName, user_id: userId, active: !adminOnly }).select("id, full_name, club, club_id, avatar_path").single();
+  if (created) return created as Account["player"];
   if (error?.code === "23505") { const { data: again } = await find(); if (again) return again as Account["player"]; }
   throw new Error("Impossibile creare la scheda giocatore");
 }

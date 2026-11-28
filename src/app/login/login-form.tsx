@@ -1,8 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useActionState } from "react";
-import { ClubPicker } from "@/components/club-picker";
-import type { Club } from "@/lib/clubs";
 import { useTr } from "@/i18n/client";
 import { accountLoginText } from "@/i18n/dict/account-login";
 import { forgotPassword, login, setNewPassword, signup, type LoginState } from "./actions";
@@ -30,7 +28,7 @@ export default function LoginForm({ next }: { next?: string }) {
   );
 }
 
-export function SignupForm({ next, clubs = [] }: { next?: string; clubs?: Club[] }) {
+export function SignupForm({ next }: { next?: string }) {
   const t = useTr(accountLoginText);
   const [state, action, pending] = useActionState<LoginState, FormData>(signup, {});
   if (state.ok) return <p className="mt-6 rounded border border-green-600 p-4">{state.ok}</p>;
@@ -38,7 +36,6 @@ export function SignupForm({ next, clubs = [] }: { next?: string; clubs?: Club[]
     <form action={action} className="mt-6 space-y-4">
       {next && <input type="hidden" name="next" value={next} />}
       <label className="block">{t.fullName}<input name="full_name" required maxLength={80} autoComplete="name" className={field} /></label>
-      <div><span className="block">{t.clubOptional}</span><ClubPicker clubs={clubs} allowRequest className={field} /></div>
       <label className="block">{t.email}<input name="email" type="email" required autoComplete="email" className={field} /></label>
       <label className="block">{t.passwordMin}<input name="password" type="password" required minLength={8} autoComplete="new-password" className={field} /></label>
       <div className="space-y-2 text-sm">

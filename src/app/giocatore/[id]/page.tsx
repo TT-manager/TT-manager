@@ -34,7 +34,6 @@ async function Player({ params }: { params: PageProps<"/giocatore/[id]">["params
         <Avatar name={player.full_name} path={player.avatar_path as string | null} size="h-24 w-24 text-3xl" />
         <div>
           <h1 className="text-3xl font-bold sm:text-4xl">{player.full_name}</h1>
-          <p className="text-white/70">{player.club ?? t.noClub}</p>
         </div>
       </header>
       {championships.length === 0 && <p className="mt-6 text-neutral-600 dark:text-neutral-400">{t.noLeague}</p>}

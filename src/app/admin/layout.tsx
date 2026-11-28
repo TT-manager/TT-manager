@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
-import { createServerSupabase } from "@/lib/supabase/server";
 import { logout } from "../login/actions";
 import { tr } from "@/i18n/server";
 import { adminShellText } from "@/i18n/dict/admin-shell";
@@ -25,17 +24,14 @@ async function Loading() {
 async function Header() {
   const t = await tr(adminShellText);
   const admin = await requireAdmin(); // controllo sul database a ogni richiesta
-  const { count: pendingClubs } = admin.role === "owner"
-    ? await (await createServerSupabase()).from("club_requests").select("id", { count: "exact", head: true }).eq("status", "pending")
-    : { count: 0 };
   const items = [
     { href: "/admin", label: t.navOverview },
+    ...(admin.role === "owner" ? [{ href: "/admin/club", label: t.navClubs }] : []),
     { href: "/admin/campionati", label: t.navLeagues },
     { href: "/admin/tornei", label: t.navTournaments },
     { href: "/admin/avvisi", label: t.navNotices },
     ...(admin.role === "owner" ? [
       { href: "/admin/giocatori", label: t.navPlayers },
-      { href: "/admin/circoli", label: t.navClubs, badge: pendingClubs ?? 0 },
       { href: "/admin/amministratori", label: t.navAdmins },
       { href: "/admin/backup", label: t.navBackup },
     ] : []),

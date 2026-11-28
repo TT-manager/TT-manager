@@ -2,8 +2,6 @@ import { ActionForm } from "@/components/action-form";
 import { PlayersTable } from "@/app/admin/giocatori/player-forms";
 import { hasServiceKey } from "@/lib/organizer";
 import { createServiceClient } from "@/lib/supabase/admin";
-import { clubLabel } from "@/lib/clubs";
-import { listClubs } from "@/lib/clubs-server";
 import { normName } from "@/lib/names";
 import { tr } from "@/i18n/server";
 import { adminLeaguesText } from "@/i18n/dict/admin-leagues";
@@ -26,8 +24,7 @@ export default async function LeaguePlayersPage({ params }: PageProps<"/admin/ca
   const owner = admin.role === "owner";
   // user_id non è leggibile con il login normale: dopo il controllo del gestore si legge con la chiave del server.
   const db = hasServiceKey() ? createServiceClient() : supabase;
-  const [clubs, { data: rows }, { data: everyone }] = await Promise.all([
-    listClubs(),
+  const [{ data: rows }, { data: everyone }] = await Promise.all([
     db.from("championship_players")
       .select("players!inner(id, full_name, club_id, active, avatar_path, user_id, championship_players(championships(name)))").eq("championship_id", id),
     owner ? db.from("players").select("id, full_name, club, active").is("guest_of", null).order("full_name") : Promise.resolve({ data: [] }),
@@ -54,8 +51,8 @@ export default async function LeaguePlayersPage({ params }: PageProps<"/admin/ca
       <section>
         <p className={muted}>{tx.membersIntro(members.length)}</p>
         <div className="mt-3">
-          <PlayersTable clubs={clubs} players={members.map((p) => ({
-            id: p.id, full_name: p.full_name, club_id: p.club_id, active: p.active, avatar_path: p.avatar_path, hasAccount: Boolean(p.user_id),
+          <PlayersTable players={members.map((p) => ({
+            id: p.id, full_name: p.full_name, active: p.active, avatar_path: p.avatar_path, hasAccount: Boolean(p.user_id),
             // Gli altri circuiti del giocatore li vede solo il proprietario.
             championships: owner ? (p.championship_players ?? []).map((x) => x.championships?.name ?? "?") : [c.name],
           }))} />
@@ -78,13 +75,7 @@ export default async function LeaguePlayersPage({ params }: PageProps<"/admin/ca
               </div>
             </fieldset>)}
           <p className={`mt-4 ${muted}`}>{others.length > 0 ? tx.orCreateNew : tx.createNew}</p>
-          <div className="mt-1 grid gap-2 sm:grid-cols-2">
-            <input name="new_name" placeholder={tx.fullName} maxLength={80} className={input} aria-label={tx.fullName} />
-            <select name="club_id" defaultValue="" className={`select-arrow ${input}`} aria-label={tx.club}>
-              <option value="">{tx.noClub}</option>
-              {clubs.map((cl) => <option key={cl.id} value={cl.id}>{clubLabel(cl)}</option>)}
-            </select>
-          </div>
+          <input name="new_name" placeholder={tx.fullName} maxLength={80} className={`mt-1 w-full sm:max-w-sm ${input}`} aria-label={tx.fullName} />
         </ActionForm>
       </section>
 
