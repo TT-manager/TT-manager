@@ -126,21 +126,22 @@ export default async function ClubAdminPage({ params }: PageProps<"/admin/club/[
         </ActionForm>
       </section>
 
-      {me.owner && (
-        <section className="space-y-4 rounded-lg border border-red-600/40 p-4">
-          {club.status !== "pending" && (
-            <div>
-              <h2 className="text-lg font-semibold">{t.suspendTitle}</h2>
-              <p className={muted}>{t.suspendNote}</p>
-              <ActionForm action={setClubSuspended} submitLabel={club.status === "suspended" ? t.unsuspend : t.suspend} primary={false} className="mt-2">
-                {hidden}<input type="hidden" name="on" value={club.status === "suspended" ? "0" : "1"} />
-              </ActionForm>
-            </div>)}
+      <section className="space-y-4 rounded-lg border border-red-600/40 p-4">
+        {me.owner && club.status !== "pending" && (
           <div>
-            <h2 className="text-lg font-semibold">{t.deleteClub}</h2>
-            <ActionForm action={deleteClub} submitLabel={t.deleteClub} confirmText={t.deleteConfirm} primary={false} className="mt-2">{hidden}</ActionForm>
-          </div>
-        </section>)}
+            <h2 className="text-lg font-semibold">{t.suspendTitle}</h2>
+            <p className={muted}>{t.suspendNote}</p>
+            <ActionForm action={setClubSuspended} submitLabel={club.status === "suspended" ? t.unsuspend : t.suspend} primary={false} className="mt-2">
+              {hidden}<input type="hidden" name="on" value={club.status === "suspended" ? "0" : "1"} />
+            </ActionForm>
+          </div>)}
+        <div>
+          <h2 className="text-lg font-semibold">{t.deleteClub}</h2>
+          {me.owner || mine.length === 0
+            ? <ActionForm action={deleteClub} submitLabel={t.deleteClub} confirmText={t.deleteConfirm} primary={false} className="mt-2">{hidden}</ActionForm>
+            : <p className={muted}>{t.deleteOnlyEmpty}</p>}
+        </div>
+      </section>
     </main>
   );
 }

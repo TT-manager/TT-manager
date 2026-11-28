@@ -119,13 +119,21 @@ export async function setClubSuspended(_prev: ActionState, formData: FormData): 
   return { ok: on ? t.suspended : t.unsuspended };
 }
 
-/** Solo il proprietario: elimina il club. I suoi circuiti restano, senza club (e senza i poteri che venivano dal club). */
+/**
+ * Elimina il club. Il proprietario sempre (i circuiti restano, senza club); un amministratore del club
+ * solo se il club non ha circuiti.
+ */
 export async function deleteClub(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireOwner();
   const t = await tr(clubsText);
   const id = str(formData, "club_id");
   if (!UUID.test(id)) return { error: t.cantSave };
-  const { error } = await createServiceClient().from("clubs").delete().eq("id", id);
+  const me = await requireClubManager(id);
+  const svc = createServiceClient();
+  if (!me.owner) {
+    const { count } = await svc.from("championships").select("id", { count: "exact", head: true }).eq("club_id", id);
+    if (count) return { error: t.deleteOnlyEmpty };
+  }
+  const { error } = await svc.from("clubs").delete().eq("id", id);
   if (error) return { error: t.cantSave };
   revalidatePath("/admin/club", "layout"); revalidatePath("/");
   redirect("/admin/club");

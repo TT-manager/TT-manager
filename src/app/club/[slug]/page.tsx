@@ -12,7 +12,7 @@ import { hasServiceKey } from "@/lib/organizer";
 import { siteOrigin } from "@/lib/origin";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { declineClubAction, inviteFriendsAction, joinClubAction } from "../actions";
+import { cancelClubAction, declineClubAction, inviteFriendsAction, joinClubAction, leaveClubAction } from "../actions";
 import { tr } from "@/i18n/server";
 import { clubsText } from "@/i18n/dict/clubs";
 import { publicLeagueText } from "@/i18n/dict/public-home";
@@ -193,6 +193,16 @@ async function Club({ params, searchParams }: { params: PageProps<"/club/[slug]"
           <summary className="cursor-pointer font-semibold">{t.inviteTitle}</summary>
           <div className="mt-3">{invitePanel}</div>
         </details>)}
+
+      {/* In fondo: chi l'ha creato annulla un club in attesa; un membro può uscire. */}
+      {account && club.status === "pending" && club.created_by === account.userId ? (
+        <div className="mt-10 border-t border-line pt-4">
+          <ActionForm action={cancelClubAction} submitLabel={t.cancelCreation} confirmText={t.cancelConfirm} primary={false} inline>{hidden}</ActionForm>
+        </div>
+      ) : account && (role.member || role.clubAdmin) && (
+        <div className="mt-10 border-t border-line pt-4">
+          <ActionForm action={leaveClubAction} submitLabel={t.leaveClub} confirmText={t.leaveConfirm} primary={false} inline>{hidden}</ActionForm>
+        </div>)}
     </>
   );
 }

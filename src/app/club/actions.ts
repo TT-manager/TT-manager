@@ -69,3 +69,28 @@ export async function declineClubAction(_prev: ActionState, formData: FormData):
   refresh();
   return { ok: t.declined };
 }
+
+/** Chi ha creato un club ancora in attesa lo annulla: spariscono il club e gli inviti. */
+export async function cancelClubAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const account = await requireAccount("/club");
+  const t = await tr(clubsText);
+  const club = await clubById(str(formData, "club_id"));
+  if (!club || club.status !== "pending" || club.created_by !== account.userId) return { error: t.cantSave };
+  const { error } = await createServiceClient().from("clubs").delete().eq("id", club.id).eq("status", "pending");
+  if (error) return { error: t.cantSave };
+  redirect("/club");
+}
+
+/** Un membro esce dal club (e, se lo amministrava, smette di gestirlo). Chi gioca nei circuiti resta nei circuiti. */
+export async function leaveClubAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const account = await requireAccount("/club");
+  const t = await tr(clubsText);
+  const club = await clubById(str(formData, "club_id"));
+  if (!club) return { error: t.cantSave };
+  const svc = createServiceClient();
+  await Promise.all([
+    svc.from("club_members").delete().eq("club_id", club.id).eq("user_id", account.userId),
+    svc.from("club_admins").delete().eq("club_id", club.id).eq("user_id", account.userId),
+  ]);
+  redirect("/club");
+}
