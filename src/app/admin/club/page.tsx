@@ -31,6 +31,10 @@ export default async function ClubsAdminPage() {
       <div>
         <h1 className="text-2xl font-bold">{t.adminTitle}{clubs?.length ? <span className="ml-2 text-base font-normal text-muted">({clubs.length})</span> : null}</h1>
         <p className="mt-1 text-sm text-muted">{t.adminIntro}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Link href="/club/nuovo" className="btn-outline px-3 py-1.5 text-sm">＋ {t.createOwnClub}</Link>
+          <Link href="/club" className="text-sm underline">{t.myClubsLink} ›</Link>
+        </div>
         {!clubs?.length ? <p className="mt-4 text-muted">{t.none}</p> : (
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {clubs.map((c) => (
@@ -64,7 +68,7 @@ export default async function ClubsAdminPage() {
             </ActionForm>
           </div>
         </section>
-      ) : <Link href="/club/nuovo" className="btn-outline">＋ {t.createOwnClub}</Link>}
+      ) : null}
     </main>
   );
 }

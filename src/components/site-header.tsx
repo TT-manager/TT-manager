@@ -46,6 +46,7 @@ async function AccountNav() {
     // Chi è «solo amministratore» non gioca: niente amici né tornei amichevoli nel menu.
     ...(admin?.admin_only ? [] : [
       { href: "/amici", label: t.friends, icon: "friends" as const },
+      { href: "/club", label: t.clubs, icon: "clubs" as const },
       { href: "/amichevole/nuovo", label: t.createFriendly, icon: "add" as const },
     ]),
     ...(admin ? [{ href: "/admin", label: t.admin, icon: "admin" as const }, { href: "/admin/avvisi", label: t.notices, icon: "notice" as const }] : []),
