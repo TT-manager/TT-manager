@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { CopyField } from "@/components/copy-field";
+import { Icon } from "@/components/icons";
 import { listAdminUsers } from "@/lib/admins";
 import { clubAdmins } from "@/lib/club";
 import { clubPeople, requireClubManager } from "@/lib/club-membership";
@@ -138,7 +139,7 @@ export default async function ClubAdminPage({ params }: PageProps<"/admin/club/[
         <div>
           <h2 className="text-lg font-semibold">{t.deleteClub}</h2>
           {me.owner || mine.length === 0
-            ? <ActionForm action={deleteClub} submitLabel={t.deleteClub} confirmText={t.deleteConfirm} primary={false} className="mt-2">{hidden}</ActionForm>
+            ? <ActionForm action={deleteClub} submitLabel={t.deleteClub} confirmText={t.deleteConfirm} danger icon={<Icon name="trash" className="h-4 w-4" />} className="mt-2">{hidden}</ActionForm>
             : <p className={muted}>{t.deleteOnlyEmpty}</p>}
         </div>
       </section>

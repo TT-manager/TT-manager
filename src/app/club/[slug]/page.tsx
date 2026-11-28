@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { CopyField } from "@/components/copy-field";
 import { ShareButton } from "@/components/share-button";
+import { Icon } from "@/components/icons";
 import { getAccount } from "@/lib/account";
 import { canSeeChampionship, getChampionships } from "@/lib/data";
 import { MIN_FOUNDERS, PENDING_DAYS, clubBySlugFull, clubRole, memberCount } from "@/lib/club-membership";
@@ -197,11 +198,11 @@ async function Club({ params, searchParams }: { params: PageProps<"/club/[slug]"
       {/* In fondo: chi l'ha creato annulla un club in attesa; un membro può uscire. */}
       {account && club.status === "pending" && club.created_by === account.userId ? (
         <div className="mt-10 border-t border-line pt-4">
-          <ActionForm action={cancelClubAction} submitLabel={t.cancelCreation} confirmText={t.cancelConfirm} primary={false} inline>{hidden}</ActionForm>
+          <ActionForm action={cancelClubAction} submitLabel={t.cancelCreation} confirmText={t.cancelConfirm} danger icon={<Icon name="trash" className="h-4 w-4" />}>{hidden}</ActionForm>
         </div>
       ) : account && (role.member || role.clubAdmin) && (
         <div className="mt-10 border-t border-line pt-4">
-          <ActionForm action={leaveClubAction} submitLabel={t.leaveClub} confirmText={t.leaveConfirm} primary={false} inline>{hidden}</ActionForm>
+          <ActionForm action={leaveClubAction} submitLabel={t.leaveClub} confirmText={t.leaveConfirm} danger icon={<Icon name="logout" className="h-4 w-4" />}>{hidden}</ActionForm>
         </div>)}
     </>
   );
