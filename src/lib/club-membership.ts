@@ -156,12 +156,16 @@ export async function prunePendingClubs(): Promise<number> {
   return data?.length ?? 0;
 }
 
-/** I club di una persona: quelli di cui è membro, quelli che amministra e gli inviti in attesa. */
+/**
+ * I club di una persona: quelli di cui è membro, quelli che amministra, quelli in cui gioca (ha un circuito del club)
+ * e gli inviti in attesa.
+ */
 export async function myClubs(userId: string) {
   const s = svc();
-  const [{ data: rows }, { data: adm }] = await Promise.all([
+  const [{ data: rows }, { data: adm }, { data: me }] = await Promise.all([
     s.from("club_members").select("status, clubs(id, name, slug, status, created_by)").eq("user_id", userId),
     s.from("club_admins").select("club_id, clubs(id, name, slug, status, created_by)").eq("user_id", userId),
+    s.from("players").select("id").eq("user_id", userId).maybeSingle(),
   ]);
   type C = { id: string; name: string; slug: string; status: ClubStatus; created_by: string | null };
   const out = new Map<string, C & { invited: boolean; admin: boolean }>();
@@ -170,6 +174,15 @@ export async function myClubs(userId: string) {
   }
   for (const r of (adm ?? []) as unknown as { clubs: C | null }[]) {
     if (r.clubs) out.set(r.clubs.id, { ...(out.get(r.clubs.id) ?? { ...r.clubs, invited: false }), admin: true });
+  }
+  // Chi gioca in un circuito di un club ne fa parte, anche senza invito.
+  if (me) {
+    const { data: played } = await s.from("championship_players").select("championships!inner(club_id, clubs!inner(id, name, slug, status, created_by))")
+      .eq("player_id", me.id as string).not("championships.club_id", "is", null);
+    for (const r of (played ?? []) as unknown as { championships: { clubs: C } }[]) {
+      const c = r.championships.clubs;
+      if (c.status !== "suspended" && !out.has(c.id)) out.set(c.id, { ...c, invited: false, admin: false });
+    }
   }
   return [...out.values()].sort((a, b) => a.name.localeCompare(b.name, "it"));
 }
