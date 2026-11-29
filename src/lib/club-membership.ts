@@ -117,13 +117,18 @@ async function maybeActivate(club: ClubFull): Promise<boolean> {
   return true;
 }
 
+/** Rende una persona amministratore del sito con il ruolo semplice (se non lo è già): serve per entrare nella gestione. */
+export async function makeSiteAdmin(userId: string) {
+  await svc().from("admins").upsert({ user_id: userId, role: "admin" }, { onConflict: "user_id", ignoreDuplicates: true });
+}
+
 /**
  * Nomina un amministratore del club. Per entrare nella gestione serve essere amministratore del sito:
  * se non lo è, lo diventa con il ruolo semplice (i suoi poteri restano quelli dei club e circuiti assegnati).
  */
 export async function makeClubAdmin(clubId: string, userId: string) {
   const s = svc();
-  await s.from("admins").upsert({ user_id: userId, role: "admin" }, { onConflict: "user_id", ignoreDuplicates: true });
+  await makeSiteAdmin(userId);
   await s.from("club_admins").upsert({ club_id: clubId, user_id: userId }, { onConflict: "club_id,user_id", ignoreDuplicates: true });
 }
 

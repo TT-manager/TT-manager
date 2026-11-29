@@ -4,6 +4,7 @@ import { notifyUsers } from "@/lib/notifications";
 import { redirect } from "next/navigation";
 import { requireAdmin, requireChampionshipManager, requireOwner } from "@/lib/auth";
 import { clubsAdministeredBy } from "@/lib/club";
+import { appointCircuitAdmin, canAppointCircuitAdmins, circuitPickable, dismissCircuitAdmin } from "@/lib/circuit-admins";
 import { clubsText } from "@/i18n/dict/clubs";
 import { randomBytes } from "node:crypto";
 import { attachToChampionship, mergeDuplicate } from "@/lib/account";
@@ -253,26 +254,35 @@ export async function recomputeAction(_prev: ActionState, formData: FormData): P
 }
 
 // ── Admin della lega (solo proprietario) ──────────────────────────────
+/**
+ * Nomina o toglie gli amministratori di un circuito: il proprietario del sito e gli amministratori
+ * del club del circuito. Si sceglie tra i giocatori del circuito (e, per il proprietario, gli amministratori del sito).
+ */
+async function circuitAppointer(cid: string) {
+  const admin = await requireAdmin();
+  const owner = admin.role === "owner";
+  if (!UUID.test(cid) || !(await canAppointCircuitAdmins(cid, admin.userId, owner))) return null;
+  return { owner };
+}
+
 export async function addChampionshipAdmin(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireOwner();
   const t = await tr(adminLeaguesText);
   const cid = str(formData, "championship_id"), uid = str(formData, "user_id");
-  if (!UUID.test(cid) || !UUID.test(uid)) return { error: t.chooseAdmin };
-  const supabase = await createServerSupabase();
-  const { error } = await supabase.from("championship_admins").insert({ championship_id: cid, user_id: uid });
-  if (error?.code === "23505") return { error: t.alreadyManages };
-  if (error) return { error: t.cantAddHim };
+  const me = await circuitAppointer(cid);
+  if (!me) return { error: t.cantAddHim };
+  if (!UUID.test(uid)) return { error: t.chooseAdmin };
+  const allowed = await circuitPickable(cid, me.owner);
+  if (!allowed.some((p) => p.userId === uid)) return { error: t.alreadyManages };
+  if (!(await appointCircuitAdmin(cid, uid))) return { error: t.cantAddHim };
   revalidatePath(`/admin/campionati/${cid}`); refresh();
   return { ok: t.adminAdded };
 }
 
 export async function removeChampionshipAdmin(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireOwner();
   const t = await tr(adminLeaguesText);
-  const cid = str(formData, "championship_id");
-  const supabase = await createServerSupabase();
-  const { error } = await supabase.from("championship_admins").delete().eq("championship_id", cid).eq("user_id", str(formData, "user_id"));
-  if (error) return { error: t.cantRemoveHim };
+  const cid = str(formData, "championship_id"), uid = str(formData, "user_id");
+  if (!(await circuitAppointer(cid)) || !UUID.test(uid)) return { error: t.cantRemoveHim };
+  if (!(await dismissCircuitAdmin(cid, uid))) return { error: t.cantRemoveHim };
   revalidatePath(`/admin/campionati/${cid}`); refresh();
   return { ok: t.removedFromLeague };
 }

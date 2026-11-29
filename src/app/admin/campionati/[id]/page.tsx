@@ -7,7 +7,7 @@ import { CopyField } from "@/components/copy-field";
 import { siteOrigin } from "@/lib/origin";
 import { hasServiceKey } from "@/lib/organizer";
 import { createServiceClient } from "@/lib/supabase/admin";
-import { listAdminUsers } from "@/lib/admins";
+import { canAppointCircuitAdmins, circuitManagers, circuitPickable } from "@/lib/circuit-admins";
 import { getLocale, tr } from "@/i18n/server";
 import { adminLeaguesText } from "@/i18n/dict/admin-leagues";
 import { addChampionshipAdmin, decideRequest, disableInvite, regenerateInvite, recomputeAction, removeChampionshipAdmin, removeMember, renameChampionship, setVisibility } from "../actions";
@@ -23,13 +23,14 @@ export default async function ChampionshipPage({ params }: PageProps<"/admin/cam
   const { admin, supabase, championship: c } = await loadManagedChampionship(id);
   const tx = await tr(adminLeaguesText);
   const l = await getLocale();
-  const [{ data: ranking }, { data: tournaments }, { data: admins }] = await Promise.all([
+  const [{ data: ranking }, { data: tournaments }, admins] = await Promise.all([
     supabase.from("championship_ranking").select("player_id, full_name, club, rating, games_played, position").eq("championship_id", id).order("position").order("full_name"),
     supabase.from("tournaments").select("id, name, starts_on, status, ranked").eq("championship_id", id).order("starts_on", { ascending: false, nullsFirst: false }),
-    supabase.from("championship_admins").select("user_id").eq("championship_id", id),
+    hasServiceKey() ? circuitManagers(id) : Promise.resolve([] as Awaited<ReturnType<typeof circuitManagers>>),
   ]);
-  const adminUsers = admin.role === "owner" ? await listAdminUsers() : [];
-  const assigned = new Set((admins ?? []).map((a) => a.user_id as string));
+  const owner = admin.role === "owner";
+  const canAppoint = hasServiceKey() && await canAppointCircuitAdmins(id, admin.userId, owner);
+  const pickable = canAppoint ? await circuitPickable(id, owner) : [];
   const hidden = <input type="hidden" name="championship_id" value={id} />;
   const { requests, unclaimed, invite } = await loadJoinData(id);
   const inviteUrl = invite ? `${await siteOrigin()}/partecipa/${c.slug}?invito=${invite}` : null;
@@ -132,28 +133,31 @@ export default async function ChampionshipPage({ params }: PageProps<"/admin/cam
         </ActionForm>
       </section>
 
-      {admin.role === "owner" && (
-        <section>
-          <h2 className="text-lg font-semibold">{tx.whoManages}</h2>
-          <p className={`mt-1 ${muted}`}>{tx.whoManagesNote}</p>
-          <ul className="mt-2 space-y-1">
-            {adminUsers.filter((u) => assigned.has(u.userId)).map((u) => (
-              <li key={u.userId} className="flex items-center gap-3">{u.email}
-                <ActionForm action={removeChampionshipAdmin} submitLabel={tx.remove} primary={false} inline confirmText={tx.confirmRemoveAdmin(u.email)}>
-                  {hidden}<input type="hidden" name="user_id" value={u.userId} />
-                </ActionForm>
+      <section>
+        <h2 className="text-lg font-semibold">{tx.whoManages}</h2>
+        <p className={`mt-1 ${muted}`}>{canAppoint ? tx.whoManagesNote : tx.whoManagesReadOnly}</p>
+        {admins.length === 0 ? <p className={`mt-2 ${muted}`}>{tx.noCircuitAdmins}</p> : (
+          <ul className="mt-2 divide-y divide-line">
+            {admins.map((a) => (
+              <li key={a.userId} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                <span className="[overflow-wrap:anywhere]">{a.label}
+                  {a.fromClub && <span className="badge-muted ml-2">{tx.fromClubBadge}</span>}</span>
+                {canAppoint && !a.fromClub && (
+                  <ActionForm action={removeChampionshipAdmin} submitLabel={tx.remove} primary={false} inline confirmText={tx.confirmRemoveAdmin(a.label)}>
+                    {hidden}<input type="hidden" name="user_id" value={a.userId} />
+                  </ActionForm>)}
               </li>))}
-          </ul>
-          {adminUsers.some((u) => !assigned.has(u.userId)) ? (
-            <ActionForm action={addChampionshipAdmin} submitLabel={tx.add} primary={false} className="mt-3 flex flex-wrap items-center gap-3">
-              {hidden}
-              <select name="user_id" className={`select-arrow ${input}`} aria-label={tx.administrator}>
-                {adminUsers.filter((u) => !assigned.has(u.userId)).map((u) => <option key={u.userId} value={u.userId}>{u.email}</option>)}
-              </select>
-            </ActionForm>
-          ) : <p className={`mt-2 ${muted}`}>{tx.toAddFirstCreate} <Link href="/admin/amministratori" className="underline">{tx.administrators}</Link>.</p>}
-        </section>
-      )}
+          </ul>)}
+        {canAppoint && (pickable.length > 0 ? (
+          <ActionForm action={addChampionshipAdmin} submitLabel={tx.add} primary={false} className="mt-3">
+            {hidden}
+            <select name="user_id" required defaultValue="" aria-label={tx.chooseAdmin} className={`select-arrow ${input} w-full sm:max-w-sm`}>
+              <option value="" disabled>{tx.chooseAdmin}</option>
+              {pickable.map((p) => <option key={p.userId} value={p.userId}>{p.label}</option>)}
+            </select>
+          </ActionForm>
+        ) : <p className={`mt-3 ${muted}`}>{tx.noOneToAppoint}</p>)}
+      </section>
 
       {admin.role === "owner" && hasServiceKey() && <DeleteLeague id={id} name={c.name} lost={await lostSummary(id, (ranking ?? []).length, (tournaments ?? []).length)} />}
     </main>
