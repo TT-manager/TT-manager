@@ -10,13 +10,19 @@ export async function generateMetadata() {
 }
 
 
-export default async function TournamentsPage() {
+export default async function TournamentsPage({ searchParams }: PageProps<"/admin/tornei">) {
+  const sp = await searchParams;
+  const onlyCircuit = /^[0-9a-f-]{36}$/i.test(String(sp.campionato ?? "")) ? String(sp.campionato) : null;
+  const onlyClosed = sp.stato === "chiusi";
   await requireAdmin();
   const tx = await tr(adminShellText);
   const l = await getLocale();
   const supabase = await createServerSupabase();
-  const { data, error } = await supabase.from("tournaments")
+  let query = supabase.from("tournaments")
     .select("id, name, starts_on, status, public_code, ranked, championship_id, championships(name)").order("created_at", { ascending: false });
+  if (onlyCircuit) query = query.eq("championship_id", onlyCircuit);
+  if (onlyClosed) query = query.eq("status", "closed");
+  const { data, error } = await query;
   if (error) throw new Error(tx.tournamentsCantRead);
   return (
     <main>

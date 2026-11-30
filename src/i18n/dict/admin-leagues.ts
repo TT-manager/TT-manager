@@ -34,7 +34,8 @@ export const adminLeaguesText = dict({
   // panoramica
   tournaments: "Tornei",
   newTournament: "Nuovo torneo",
-  noTournamentsYet: "Nessun torneo ancora.",
+  noTournamentsYet: "Nessun torneo in corso.",
+  closedTournamentsLink: "Tornei passati",
   friendly: "amichevole",
   noDate: "senza data",
   ranking: (label: string) => `Classifica (${label})`,
@@ -286,7 +287,8 @@ export const adminLeaguesText = dict({
 
   tournaments: "Tournaments",
   newTournament: "New tournament",
-  noTournamentsYet: "No tournaments yet.",
+  noTournamentsYet: "No tournaments in progress.",
+  closedTournamentsLink: "Past tournaments",
   friendly: "friendly",
   noDate: "no date",
   ranking: (label: string) => `Ranking (${label})`,

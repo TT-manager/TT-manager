@@ -1,5 +1,6 @@
 import { ActionForm } from "@/components/action-form";
 import { PlayersTable } from "@/app/admin/giocatori/player-forms";
+import { circuitCandidates } from "@/lib/circuit-admins";
 import { hasServiceKey } from "@/lib/organizer";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { normName } from "@/lib/names";
@@ -14,8 +15,8 @@ export async function generateMetadata() {
 
 /**
  * Giocatori del circuito: elenco con ricerca, aggiunta a mano e unione dei doppioni.
- * L'amministratore di circuito vede solo i membri del suo circuito; scegliere tra tutti
- * i giocatori della piattaforma resta al proprietario.
+ * Per aggiungere giocatori già registrati: il proprietario sceglie tra tutti, un amministratore del club
+ * tra le persone del club.
  */
 export default async function LeaguePlayersPage({ params }: PageProps<"/admin/campionati/[id]/giocatori">) {
   const { id } = await params;
@@ -24,18 +25,15 @@ export default async function LeaguePlayersPage({ params }: PageProps<"/admin/ca
   const owner = admin.role === "owner";
   // user_id non è leggibile con il login normale: dopo il controllo del gestore si legge con la chiave del server.
   const db = hasServiceKey() ? createServiceClient() : supabase;
-  const [{ data: rows }, { data: everyone }] = await Promise.all([
+  const [{ data: rows }, others] = await Promise.all([
     db.from("championship_players")
       .select("players!inner(id, full_name, club_id, active, avatar_path, user_id, championship_players(championships(name)))").eq("championship_id", id),
-    owner ? db.from("players").select("id, full_name, club, active").is("guest_of", null).order("full_name") : Promise.resolve({ data: [] }),
+    hasServiceKey() ? circuitCandidates(id, owner) : Promise.resolve([]),
   ]);
   type P = { id: string; full_name: string; club_id: string | null; active: boolean; avatar_path: string | null; user_id: string | null;
     championship_players: { championships: { name: string } | null }[] };
   const members = ((rows ?? []) as unknown as { players: P }[]).map((r) => r.players)
     .sort((a, b) => Number(b.active) - Number(a.active) || a.full_name.localeCompare(b.full_name, "it"));
-  const memberIds = new Set(members.map((m) => m.id));
-  const others = ((everyone ?? []) as { id: string; full_name: string; club: string | null; active: boolean }[])
-    .filter((p) => p.active && !memberIds.has(p.id));
   const hidden = <input type="hidden" name="championship_id" value={id} />;
   // Possibili doppioni: stesso nome scritto in due schede.
   const byName = new Map<string, P[]>();

@@ -54,6 +54,7 @@ export default async function ChampionshipPage({ params }: PageProps<"/admin/cam
             ))}
           </ul>
         )}
+        <p className="mt-3"><Link href={`/admin/tornei?campionato=${id}&stato=chiusi`} className="text-sm text-brand underline">{tx.closedTournamentsLink}</Link></p>
       </section>
 
       <section>

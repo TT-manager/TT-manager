@@ -69,3 +69,37 @@ export async function dismissCircuitAdmin(championshipId: string, userId: string
     .eq("championship_id", championshipId).eq("user_id", userId).is("from_club", null);
   return !error;
 }
+
+export type PlayerCandidate = { id: string; full_name: string; club: string | null };
+
+/**
+ * Giocatori che si possono aggiungere a un circuito (non ancora dentro, attivi): il proprietario sceglie tra tutti;
+ * un amministratore del club tra le persone del club (membri e giocatori degli altri circuiti del club).
+ */
+export async function circuitCandidates(championshipId: string, owner: boolean): Promise<PlayerCandidate[]> {
+  const svc = createServiceClient();
+  let q = svc.from("players").select("id, full_name, club, active, user_id").is("guest_of", null).eq("active", true).order("full_name");
+  if (!owner) {
+    const { data: ch } = await svc.from("championships").select("club_id").eq("id", championshipId).maybeSingle();
+    if (!ch?.club_id) return [];
+    const clubId = ch.club_id as string;
+    const [{ data: members }, { data: circuits }] = await Promise.all([
+      svc.from("club_members").select("user_id").eq("club_id", clubId).eq("status", "member"),
+      svc.from("championships").select("id").eq("club_id", clubId),
+    ]);
+    const userIds = new Set((members ?? []).map((m) => m.user_id as string));
+    if (circuits?.length) {
+      const { data: pl } = await svc.from("championship_players").select("players!inner(user_id)")
+        .in("championship_id", circuits.map((c) => c.id as string)).not("players.user_id", "is", null);
+      for (const r of (pl ?? []) as unknown as { players: { user_id: string } }[]) userIds.add(r.players.user_id);
+    }
+    if (!userIds.size) return [];
+    q = q.in("user_id", [...userIds]);
+  }
+  const [{ data: players }, { data: inside }] = await Promise.all([
+    q, svc.from("championship_players").select("player_id").eq("championship_id", championshipId),
+  ]);
+  const taken = new Set((inside ?? []).map((r) => r.player_id as string));
+  return (players ?? []).filter((p) => !taken.has(p.id as string))
+    .map((p) => ({ id: p.id as string, full_name: p.full_name as string, club: (p.club as string | null) ?? null }));
+}

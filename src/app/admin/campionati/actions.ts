@@ -4,7 +4,7 @@ import { notifyUsers } from "@/lib/notifications";
 import { redirect } from "next/navigation";
 import { requireAdmin, requireChampionshipManager, requireOwner } from "@/lib/auth";
 import { clubsAdministeredBy } from "@/lib/club";
-import { appointCircuitAdmin, canAppointCircuitAdmins, circuitPickable, dismissCircuitAdmin } from "@/lib/circuit-admins";
+import { appointCircuitAdmin, canAppointCircuitAdmins, circuitCandidates, circuitPickable, dismissCircuitAdmin } from "@/lib/circuit-admins";
 import { clubsText } from "@/i18n/dict/clubs";
 import { randomBytes } from "node:crypto";
 import { attachToChampionship, mergeDuplicate } from "@/lib/account";
@@ -98,8 +98,10 @@ export async function addMembers(_prev: ActionState, formData: FormData): Promis
   const cid = str(formData, "championship_id");
   const admin = await requireChampionshipManager(cid);
   const t = await tr(adminLeaguesText);
-  // Scegliere tra i giocatori già in anagrafica (di tutta la piattaforma) può solo il proprietario.
-  const ids = admin.role === "owner" ? formData.getAll("player_id").map(String).filter((x) => UUID.test(x)) : [];
+  // Tra i giocatori già in anagrafica: il proprietario sceglie tra tutti, un amministratore tra le persone del suo club.
+  const wanted = formData.getAll("player_id").map(String).filter((x) => UUID.test(x));
+  const allowed = wanted.length ? new Set((await circuitCandidates(cid, admin.role === "owner")).map((p) => p.id)) : new Set<string>();
+  const ids = wanted.filter((x) => allowed.has(x));
   const name = str(formData, "new_name");
   const supabase = await createServerSupabase();
   if (name) {
