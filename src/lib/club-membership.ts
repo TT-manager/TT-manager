@@ -205,3 +205,50 @@ export async function requireClubManager(clubId: string): Promise<{ userId: stri
   if (!data) redirect("/admin");
   return { userId: admin.userId, owner: false };
 }
+
+export type CircuitCard = { id: string; name: string; players: number; live: number };
+
+/** Circuiti di un club con quanti giocatori e quanti tornei in corso hanno (per le schede). */
+export async function clubCircuitCards(clubId: string): Promise<CircuitCard[]> {
+  const s = svc();
+  const { data: circuits } = await s.from("championships").select("id, name").eq("club_id", clubId).order("name");
+  if (!circuits?.length) return [];
+  const ids = circuits.map((c) => c.id as string);
+  const [{ data: players }, { data: tournaments }] = await Promise.all([
+    s.from("championship_players").select("championship_id").in("championship_id", ids),
+    s.from("tournaments").select("championship_id, status").in("championship_id", ids).in("status", ["groups", "knockout"]),
+  ]);
+  const count = (rows: { championship_id: unknown }[] | null, id: string) => (rows ?? []).filter((r) => r.championship_id === id).length;
+  return circuits.map((c) => ({ id: c.id as string, name: c.name as string, players: count(players, c.id as string), live: count(tournaments, c.id as string) }));
+}
+
+export type ClubRoster = {
+  members: { userId: string; name: string }[];
+  players: { userId: string; name: string }[];
+  invited: { userId: string; name: string }[];
+};
+
+/** Chi fa parte del club: membri, giocatori dei suoi circuiti (non membri) e invitati che non hanno ancora risposto. */
+export async function clubRoster(clubId: string): Promise<ClubRoster> {
+  const s = svc();
+  const [{ data: rows }, { data: circuits }] = await Promise.all([
+    s.from("club_members").select("user_id, status").eq("club_id", clubId),
+    s.from("championships").select("id").eq("club_id", clubId),
+  ]);
+  const memberIds = new Set((rows ?? []).filter((r) => r.status === "member").map((r) => r.user_id as string));
+  const invitedIds = new Set((rows ?? []).filter((r) => r.status === "invited").map((r) => r.user_id as string));
+  const playerIds = new Set<string>();
+  if (circuits?.length) {
+    const { data: pl } = await s.from("championship_players").select("players!inner(user_id)")
+      .in("championship_id", circuits.map((c) => c.id as string)).not("players.user_id", "is", null);
+    for (const p of (pl ?? []) as unknown as { players: { user_id: string } }[]) {
+      if (!memberIds.has(p.players.user_id)) playerIds.add(p.players.user_id);
+    }
+  }
+  const all = [...memberIds, ...invitedIds, ...playerIds];
+  const { data: names } = all.length ? await s.from("players").select("user_id, full_name").in("user_id", all) : { data: [] };
+  const nameOf = new Map((names ?? []).map((n) => [n.user_id as string, n.full_name as string]));
+  const list = (ids: Set<string>) => [...ids].map((userId) => ({ userId, name: nameOf.get(userId) ?? "?" }))
+    .sort((a, b) => a.name.localeCompare(b.name, "it"));
+  return { members: list(memberIds), players: list(playerIds), invited: list(invitedIds) };
+}

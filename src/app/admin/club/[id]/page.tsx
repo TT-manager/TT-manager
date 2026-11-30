@@ -5,7 +5,7 @@ import { CopyField } from "@/components/copy-field";
 import { Icon } from "@/components/icons";
 import { listAdminUsers } from "@/lib/admins";
 import { clubAdmins } from "@/lib/club";
-import { clubPeople, requireClubManager } from "@/lib/club-membership";
+import { clubCircuitCards, clubPeople, clubRoster, requireClubManager } from "@/lib/club-membership";
 import { siteOrigin } from "@/lib/origin";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { addClubAdmin, deleteClub, removeClubAdmin, setCircuitClub, setClubSuspended, updateClub } from "../actions";
@@ -25,12 +25,14 @@ export default async function ClubAdminPage({ params }: PageProps<"/admin/club/[
   const me = await requireClubManager(id);
   const t = await tr(clubsText);
   const svc = createServiceClient();
-  const [{ data: club }, { data: circuits }, admins, people, siteAdmins] = await Promise.all([
+  const [{ data: club }, { data: circuits }, admins, people, siteAdmins, cards, roster] = await Promise.all([
     svc.from("clubs").select("id, name, slug, description, status, invite_token").eq("id", id).maybeSingle(),
     svc.from("championships").select("id, name, club_id, clubs(name)").order("name"),
     clubAdmins(id),
     clubPeople(id),
     me.owner ? listAdminUsers() : Promise.resolve([]),
+    clubCircuitCards(id),
+    clubRoster(id),
   ]);
   if (!club) notFound();
   type Row = { id: string; name: string; club_id: string | null; clubs: { name: string } | null };
@@ -62,15 +64,26 @@ export default async function ClubAdminPage({ params }: PageProps<"/admin/club/[
           {club.status === "active" && <Link href={`/admin/campionati?club=${id}#nuovo`} className="btn-primary">{t.newCircuit}</Link>}
         </div>
         {mine.length === 0 ? <p className={`mt-2 ${muted}`}>{t.noCircuits}</p> : (
-          <ul className="mt-2 divide-y divide-line">
-            {mine.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
-                <Link href={`/admin/campionati/${c.id}`} className="font-medium hover:text-brand">{c.name}</Link>
-                {me.owner && (
-                  <ActionForm action={setCircuitClub} submitLabel={t.removeFromClub} primary={false} inline>
-                    {hidden}<input type="hidden" name="championship_id" value={c.id} /><input type="hidden" name="remove" value="1" />
-                  </ActionForm>)}
-              </li>))}
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+            {mine.map((c) => {
+              const card = cards.find((x) => x.id === c.id);
+              return (
+                <li key={c.id} className="rounded-lg border border-line bg-white/[0.03] p-4">
+                  <Link href={`/admin/campionati/${c.id}`} className="group flex items-center justify-between gap-3">
+                    <span>
+                      <span className="block text-lg font-semibold group-hover:text-brand">{c.name}</span>
+                      <span className={`mt-1 block ${muted}`}>
+                        {card ? t.playersCount(card.players) : ""}{card && card.live > 0 && <> · <span className="font-medium text-brand">{t.liveCount(card.live)}</span></>}
+                      </span>
+                    </span>
+                    <Icon name="next" className="h-5 w-5 shrink-0 text-muted group-hover:text-brand" />
+                  </Link>
+                  {me.owner && (
+                    <ActionForm action={setCircuitClub} submitLabel={t.removeFromClub} primary={false} inline className="mt-3">
+                      {hidden}<input type="hidden" name="championship_id" value={c.id} /><input type="hidden" name="remove" value="1" />
+                    </ActionForm>)}
+                </li>);
+            })}
           </ul>)}
         {others.length > 0 && (
           <ActionForm action={setCircuitClub} submitLabel={t.add} primary={false} className="mt-3">
@@ -106,6 +119,30 @@ export default async function ClubAdminPage({ params }: PageProps<"/admin/club/[
             </select>
           </ActionForm>
         ) : <p className={`mt-3 ${muted}`}>{t.noAdminsAvailable}</p>}
+      </section>
+
+      <section>
+        <h2 className="text-lg font-semibold">{t.rosterTitle}</h2>
+        <p className={`mt-1 ${muted}`}>{t.rosterNote}</p>
+        {[[t.rosterMembers, roster.members], [t.rosterPlayers, roster.players], [t.rosterInvited, roster.invited]].map(([label, list]) => {
+          const people = list as { userId: string; name: string }[];
+          const shown = people.slice(0, 8), rest = people.slice(8);
+          return (
+            <div key={label as string} className="mt-4">
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">{label as string} · {people.length}</h3>
+              {people.length === 0 ? <p className={`mt-1 ${muted}`}>{t.rosterEmpty}</p> : (
+                <ul className="mt-1 divide-y divide-line">
+                  {shown.map((p) => <li key={p.userId} className="py-1.5 [overflow-wrap:anywhere]">{p.name}</li>)}
+                </ul>)}
+              {rest.length > 0 && (
+                <details className="mt-1">
+                  <summary className="cursor-pointer py-1.5 text-sm text-brand">{t.showAll(people.length)}</summary>
+                  <ul className="divide-y divide-line">
+                    {rest.map((p) => <li key={p.userId} className="py-1.5 [overflow-wrap:anywhere]">{p.name}</li>)}
+                  </ul>
+                </details>)}
+            </div>);
+        })}
       </section>
 
       {club.status !== "suspended" && (
