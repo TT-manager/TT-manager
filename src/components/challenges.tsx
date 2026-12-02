@@ -38,7 +38,7 @@ function Act({ action, id, answer, label, confirmText, primary = false }: {
 
 /** Le azioni possibili su una sfida aperta, per chi la guarda (accetta, rifiuta, inserisci o conferma il risultato…). */
 export function ChallengeActions({ c, iChallenged, ourReport, a, b, t }: {
-  c: Challenge; iChallenged: boolean; ourReport: boolean; a: string; b: string; t: Awaited<ReturnType<typeof getChallengesText>>;
+  c: Challenge; iChallenged: boolean; ourReport: boolean; a: string; b: string; t: (typeof challengesText)["it"];
 }) {
   return (
     <>
@@ -61,7 +61,6 @@ export function ChallengeActions({ c, iChallenged, ourReport, a, b, t }: {
     </>
   );
 }
-const getChallengesText = () => tr(challengesText);
 
 /** Sfida che aspetta te (o accettata da giocare) con le azioni subito sotto: serve al riquadro «Il tuo prossimo passo». */
 export async function ChallengeStepActions({ c, playerId }: { c: Challenge; playerId: string }) {
