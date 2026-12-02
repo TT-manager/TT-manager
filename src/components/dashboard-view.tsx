@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MyChallenges } from "@/components/challenges";
+import { ChallengeStepActions, MyChallenges } from "@/components/challenges";
 import { openChallengesOf, playerNames, sideOf, sideOfPlayer } from "@/lib/challenges";
 import { challengesText } from "@/i18n/dict/challenges";
 import type { ReactNode } from "react";
@@ -49,7 +49,8 @@ export async function DashboardView({ d, me, children, challengeLeagues = [], ne
   ];
   // Senza una partita di torneo, il riquadro propone il prossimo passo: prima una sfida che aspetta te,
   // poi una sfida accettata da giocare; altrimenti lancia una sfida o crea un amichevole.
-  let step: { text: string; action: boolean } | null = null;
+  type OpenChallenge = Awaited<ReturnType<typeof openChallengesOf>>[number];
+  let step: { text: string; action: boolean; challenge: OpenChallenge } | null = null;
   if (!d.next) {
     const open = await openChallengesOf(me.id);
     const mySide = (c: (typeof open)[number]) => sideOfPlayer(c, me.id);
@@ -61,8 +62,8 @@ export async function DashboardView({ d, me, children, challengeLeagues = [], ne
       const [names, tc] = await Promise.all([playerNames(sideOf(c, other)), tr(challengesText)]);
       const name = sideOf(c, other).map((id) => names.get(id) ?? "?").join(" / ");
       step = needsMe
-        ? { text: c.status === "pending" ? tc.challengedYou(name) : tc.toConfirm(name), action: true }
-        : { text: tc.acceptedWith(name), action: false };
+        ? { text: c.status === "pending" ? tc.challengedYou(name) : tc.toConfirm(name), action: true, challenge: c }
+        : { text: tc.acceptedWith(name), action: false, challenge: c };
     }
   }
   return (
@@ -109,7 +110,7 @@ export async function DashboardView({ d, me, children, challengeLeagues = [], ne
             <div className="card mt-3 flex flex-wrap items-center gap-4 border-2 border-brand">
               <span aria-hidden="true" className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand/10 text-brand"><Icon name="match" className="h-7 w-7" /></span>
               <p className="min-w-0 flex-1 font-bold">{step.text}</p>
-              <Link href="#sfide" className="btn-primary">{step.action ? t.stepAnswer : t.stepOpen}</Link>
+              <div className="flex basis-full flex-wrap items-center gap-3"><ChallengeStepActions c={step.challenge} playerId={me.id} /></div>
             </div>
           ) : (
             <div className="card mt-3">

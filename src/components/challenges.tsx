@@ -36,6 +36,41 @@ function Act({ action, id, answer, label, confirmText, primary = false }: {
   );
 }
 
+/** Le azioni possibili su una sfida aperta, per chi la guarda (accetta, rifiuta, inserisci o conferma il risultato…). */
+export function ChallengeActions({ c, iChallenged, ourReport, a, b, t }: {
+  c: Challenge; iChallenged: boolean; ourReport: boolean; a: string; b: string; t: Awaited<ReturnType<typeof getChallengesText>>;
+}) {
+  return (
+    <>
+      {c.status === "pending" && !iChallenged && <>
+        <Act action={answerChallengeAction} id={c.id} answer="accept" label={t.accept} primary />
+        <Act action={answerChallengeAction} id={c.id} answer="decline" label={t.decline} />
+      </>}
+      {c.status === "pending" && iChallenged &&
+        <Act action={answerChallengeAction} id={c.id} answer="cancel" label={t.cancel} confirmText={t.confirmCancel} />}
+      {c.status === "accepted" && <>
+        <MatchForm action={reportChallengeAction} hidden={{}} matchId={c.id} bestOf={c.best_of} rules={rulesOf(c)} a={a} b={b} initial={null} />
+        <Act action={answerChallengeAction} id={c.id} answer="cancel" label={t.cancel} confirmText={t.confirmCancel} />
+      </>}
+      {c.status === "reported" && ourReport &&
+        <MatchForm action={reportChallengeAction} hidden={{}} matchId={c.id} bestOf={c.best_of} rules={rulesOf(c)} a={a} b={b} initial={c.set_scores} />}
+      {c.status === "reported" && !ourReport && <>
+        <Act action={answerResultAction} id={c.id} answer="confirm" label={t.confirm} primary />
+        <Act action={answerResultAction} id={c.id} answer="dispute" label={t.dispute} confirmText={t.confirmDispute} />
+      </>}
+    </>
+  );
+}
+const getChallengesText = () => tr(challengesText);
+
+/** Sfida che aspetta te (o accettata da giocare) con le azioni subito sotto: serve al riquadro «Il tuo prossimo passo». */
+export async function ChallengeStepActions({ c, playerId }: { c: Challenge; playerId: string }) {
+  const [t, names] = [await tr(challengesText), await playerNames(everyoneIn([c]))];
+  const mine = sideOfPlayer(c, playerId) ?? "a";
+  const ourReport = sideOfPlayer(c, c.reported_by ?? "") === mine;
+  return <ChallengeActions c={c} iChallenged={mine === "a"} ourReport={ourReport} a={sideName(c, "a", names)} b={sideName(c, "b", names)} t={t} />;
+}
+
 /** Sezione «Sfide» della pagina della lega: lanciare una sfida e ultime sfide giocate. Va dentro <Suspense>. */
 export async function LeagueChallenges({ c }: { c: Championship }) {
   const s = c.settings.challenges;
@@ -165,22 +200,7 @@ export async function MyChallenges({ playerId, className = "" }: { playerId: str
                 {c.sets_a !== null && <span className="text-sm">{a} {score(c)} {b}</span>}
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-3">
-                {c.status === "pending" && !iChallenged && <>
-                  <Act action={answerChallengeAction} id={c.id} answer="accept" label={t.accept} primary />
-                  <Act action={answerChallengeAction} id={c.id} answer="decline" label={t.decline} />
-                </>}
-                {c.status === "pending" && iChallenged &&
-                  <Act action={answerChallengeAction} id={c.id} answer="cancel" label={t.cancel} confirmText={t.confirmCancel} />}
-                {c.status === "accepted" && <>
-                  <MatchForm action={reportChallengeAction} hidden={{}} matchId={c.id} bestOf={c.best_of} rules={rulesOf(c)} a={a} b={b} initial={null} />
-                  <Act action={answerChallengeAction} id={c.id} answer="cancel" label={t.cancel} confirmText={t.confirmCancel} />
-                </>}
-                {c.status === "reported" && ourReport &&
-                  <MatchForm action={reportChallengeAction} hidden={{}} matchId={c.id} bestOf={c.best_of} rules={rulesOf(c)} a={a} b={b} initial={c.set_scores} />}
-                {c.status === "reported" && !ourReport && <>
-                  <Act action={answerResultAction} id={c.id} answer="confirm" label={t.confirm} primary />
-                  <Act action={answerResultAction} id={c.id} answer="dispute" label={t.dispute} confirmText={t.confirmDispute} />
-                </>}
+                <ChallengeActions c={c} iChallenged={iChallenged} ourReport={ourReport} a={a} b={b} t={t} />
               </div>
             </li>);
         })}
