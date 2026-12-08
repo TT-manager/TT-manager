@@ -4,7 +4,7 @@ import { validateMatch, type SetRules, type SetScore } from "./domain/score";
 import { setRulesError } from "./domain/format";
 import { parseRankingSettings, DEFAULT_RANKING } from "./domain/ranking";
 import {
-  ACCEPTED_DAYS, CHALLENGE_BEST_OF, NOTICE_DAYS, countsForRanking, isExpired, recentlyClosed, recentlyExpired, type ChallengeStatus,
+  ACCEPTED_DAYS, CHALLENGE_BEST_OF, autoConfirmDaysLeft, autoConfirmDue, reminderDue, NOTICE_DAYS, countsForRanking, isExpired, recentlyClosed, recentlyExpired, type ChallengeStatus,
 } from "./domain/challenges";
 import { recomputeChampionship } from "./closing";
 import { nameOf, notifyPlayers } from "./notifications";
@@ -232,6 +232,36 @@ export async function adminDecideChallenge(championshipId: string, id: string, d
     await notifyChallenge(c, "all", "challenge_decided", null, { league: (lg?.name as string) ?? "" });
   }
   return r.ok ? { ok: t.adminConfirmed } : r;
+}
+
+/**
+ * Attività giornaliera: i risultati inseriti e mai confermati né contestati si confermano da soli dopo
+ * AUTO_CONFIRM_DAYS; a metà strada l'avversario riceve un promemoria. Restituisce quanti confermati e avvisati.
+ */
+export async function processStaleResults(now = Date.now()): Promise<{ confirmed: number; reminded: number }> {
+  const since = new Date(now - 86_400_000).toISOString();
+  const { data } = await createServiceClient().from("challenges").select(CHALLENGE_COLUMNS)
+    .eq("status", "reported").lt("updated_at", since);
+  let confirmed = 0, reminded = 0;
+  for (const c of (data ?? []) as unknown as Challenge[]) {
+    const reporterSide = sideOfPlayer(c, c.reported_by ?? "") ?? "a";
+    const otherSide = reporterSide === "a" ? "b" : "a";
+    const names = await playerNames([...sideOf(c, "a"), ...sideOf(c, "b")]);
+    const label = (side: "a" | "b") => sideOf(c, side).map((id) => names.get(id) ?? "?").join(" / ");
+    if (autoConfirmDue(c, now)) {
+      const r = await finalize(c, {}, ["reported"]);
+      if (!r.ok) { console.error("Conferma automatica non riuscita:", c.id, r.error); continue; }
+      confirmed++;
+      // A ciascun lato, con il nome degli avversari.
+      await notifyPlayers(sideOf(c, otherSide), "challenge_auto_confirmed", { who: label(reporterSide) }, CHALLENGES_HREF);
+      await notifyPlayers(sideOf(c, reporterSide), "challenge_auto_confirmed", { who: label(otherSide) }, CHALLENGES_HREF);
+    } else if (reminderDue(c, now)) {
+      reminded++;
+      await notifyPlayers(sideOf(c, otherSide), "challenge_reminder",
+        { who: label(reporterSide), days: String(autoConfirmDaysLeft(c, now)) }, CHALLENGES_HREF);
+    }
+  }
+  return { confirmed, reminded };
 }
 
 /** Sfide ancora aperte di un giocatore (tutte le leghe), scadute escluse. */

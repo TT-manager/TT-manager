@@ -6,7 +6,7 @@ import {
   challengeableMembers, closedNoticesOf, disputedChallenges, latestChallenges, leagueNames, matchupKey, openChallengesOf, playerNames,
   rulesOf, sideOf, sideOfPlayer, type Challenge,
 } from "@/lib/challenges";
-import { CHALLENGE_BEST_OF, daysLeft } from "@/lib/domain/challenges";
+import { CHALLENGE_BEST_OF, autoConfirmDaysLeft, daysLeft } from "@/lib/domain/challenges";
 import { SetPointsField } from "@/components/set-points-field";
 import type { Championship } from "@/lib/data";
 import { answerChallengeAction, answerResultAction, reportChallengeAction, sendChallengeAction } from "@/app/sfide/actions";
@@ -193,6 +193,7 @@ export async function MyChallenges({ playerId, className = "" }: { playerId: str
                   <span className="text-xs uppercase tracking-wide text-muted">
                     {league ? <Link href={`/c/${league.slug}`} className="hover:text-brand">{league.name}</Link> : null} · {t.bestOfShort(c.best_of)} · {t.pointsShort(c.set_points)}
                     {(c.status === "pending" || c.status === "accepted") && <> · {t.expiresIn(daysLeft(c))}</>}
+                    {c.status === "reported" && <> · {t.autoConfirmIn(autoConfirmDaysLeft(c))}</>}
                   </span><br />
                   <span className="font-medium">{text}</span>
                 </span>
